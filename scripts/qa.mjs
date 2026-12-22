@@ -317,6 +317,15 @@ await phone.addInitScript(() => {
 await phone.goto(url, { waitUntil: 'networkidle' });
 await phone.waitForTimeout(1500);
 const v = await phone.evaluate(() => __v);
+await phone.screenshot({ path: 'qa-output/phone-first-visit.png' });
+const usedFonts = await (async () => {
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'h1 span' });
+  return (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.map((f) => f.familyName);
+})();
+check('web font is used on a slow first visit', usedFonts.some((f) => f.includes('Hanken')), usedFonts.join());
 check(
   'Core Web Vitals on a throttled phone (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)',
   v.lcp < 2500 && v.cls < 0.1 && v.long < 200,
