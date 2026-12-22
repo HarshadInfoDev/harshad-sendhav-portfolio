@@ -11,7 +11,9 @@ import { StackTrace } from './stack-trace';
     <div class="wrap grid">
       <div class="copy">
         <p class="status">{{ profile.status }}</p>
-        <h1>{{ profile.name }}</h1>
+        <h1>
+          <span>{{ first }}</span> <span>{{ last }}</span>
+        </h1>
         <p class="role">{{ profile.role }}</p>
         <p class="stack">{{ stack }}</p>
         <p class="intro">{{ profile.intro }}</p>
@@ -43,6 +45,8 @@ import { StackTrace } from './stack-trace';
 })
 export class Hero {
   protected readonly profile = PROFILE;
+  protected readonly first = PROFILE.name.split(' ')[0];
+  protected readonly last = PROFILE.name.split(' ')[1];
   protected readonly facts = FACTS;
   protected readonly stack = PROFILE.stack.join(', ');
 }

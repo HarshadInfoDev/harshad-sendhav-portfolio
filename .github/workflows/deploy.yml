@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Install the fonts visitors have (Arial-compatible)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
       - name: Browser, accessibility, SEO and speed checks
         run: npm run qa
       - uses: actions/upload-pages-artifact@v5
