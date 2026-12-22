@@ -273,7 +273,7 @@ check(
     seo.canonical.endsWith(BASE),
   `title ${seo.title.length}, description ${seo.desc.length} characters`,
 );
-const html = await plain.content();
+const html = (await plain.content()).replace(/data:font[^)]*/g, '');
 check('excluded terms are absent', !/python|\bRAG\b|power bi|tableau|diamond|sbs/i.test(html));
 
 // Loading speed on a mid-range phone: 4x CPU slowdown, fast 3G to slow 4G network
@@ -290,13 +290,25 @@ await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 let bytes = 0;
 cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
 await phone.addInitScript(() => {
-  window.__v = { lcp: 0, cls: 0, long: 0 };
+  window.__v = { lcp: 0, cls: 0, long: 0, moved: [] };
   new PerformanceObserver((l) => l.getEntries().forEach((e) => (__v.lcp = e.startTime))).observe({
     type: 'largest-contentful-paint',
     buffered: true,
   });
   new PerformanceObserver((l) =>
-    l.getEntries().forEach((e) => e.hadRecentInput || (__v.cls += e.value)),
+    l.getEntries().forEach((e) => {
+      if (e.hadRecentInput) return;
+      __v.cls += e.value;
+      __v.moved.push(
+        `${Math.round(e.startTime)} ms ${e.value.toFixed(3)}: ` +
+          e.sources
+            .map(
+              (s) =>
+                `${s.node?.nodeName} ${(s.node?.textContent ?? '').trim().slice(0, 24)} [${Math.round(s.previousRect.y)},${Math.round(s.previousRect.height)} > ${Math.round(s.currentRect.y)},${Math.round(s.currentRect.height)}]`,
+            )
+            .join('; '),
+      );
+    }),
   ).observe({ type: 'layout-shift', buffered: true });
   new PerformanceObserver((l) =>
     l.getEntries().forEach((e) => (__v.long += Math.max(0, e.duration - 50))),
@@ -308,7 +320,7 @@ const v = await phone.evaluate(() => __v);
 check(
   'Core Web Vitals on a throttled phone (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)',
   v.lcp < 2500 && v.cls < 0.1 && v.long < 200,
-  `LCP ${Math.round(v.lcp)} ms, CLS ${v.cls.toFixed(3)}, blocking ${Math.round(v.long)} ms, ${Math.round(bytes / 1024)} KB transferred`,
+  `LCP ${Math.round(v.lcp)} ms, CLS ${v.cls.toFixed(3)}, blocking ${Math.round(v.long)} ms, ${Math.round(bytes / 1024)} KB transferred${v.moved.length ? `, moved: ${v.moved.join(' | ')}` : ''}`,
 );
 
 await browser.close();
