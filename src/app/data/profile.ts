@@ -294,8 +294,7 @@ export const PROJECTS: Project[] = [
   {
     name: 'Direct Tax Compliance',
     kind: 'BDO India LLP',
-    description:
-      'A direct tax application organised around more than 50 clauses.',
+    description: 'A direct tax application organised around more than 50 clauses.',
     contribution:
       'Frontend development: clause-based screens and their integration into the application.',
     features: [
