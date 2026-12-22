@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/inline-font.mjs",
     "test": "ng test --watch=false",
     "images": "node scripts/images.mjs",
     "qa": "node scripts/qa.mjs"
