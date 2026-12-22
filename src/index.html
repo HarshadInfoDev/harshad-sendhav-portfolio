@@ -59,14 +59,26 @@
         font-family: 'Hanken Grotesk';
         src: url('fonts/hanken-grotesk.woff2') format('woff2');
         font-weight: 100 900;
-        font-display: optional;
+        font-display: swap;
+      }
+      /* Local fonts sized to match, so text does not move when the web font arrives. */
+      @font-face {
+        font-family: 'Hanken Fallback';
+        font-weight: 100 599;
+        src: local('Arial'), local('ArialMT'), local('Roboto'), local('Liberation Sans');
+        size-adjust: 99.6%;
+        ascent-override: 100.4%;
+        descent-override: 30.1%;
+        line-gap-override: 0%;
       }
       @font-face {
         font-family: 'Hanken Fallback';
-        src: local('Arial');
-        size-adjust: 99%;
-        ascent-override: 101%;
-        descent-override: 31%;
+        font-weight: 600 900;
+        src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold'), local('Liberation Sans Bold');
+        size-adjust: 94.4%;
+        ascent-override: 106%;
+        descent-override: 31.8%;
+        line-gap-override: 0%;
       }
     </style>
     <script>
