@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://harshadinfodev.github.io/harshad-sendhav-portfolio/sitemap.xml

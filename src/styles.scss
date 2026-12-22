@@ -1,0 +1,233 @@
+/* Fonts are declared in index.html so their paths follow <base href>. */
+:root {
+  color-scheme: light;
+  --bg: #f9fbfc;
+  --tint: #edf3f5;
+  --surface: #ffffff;
+  --ink: #0d222b;
+  --ink-2: #47606b;
+  --line: #d3dfe3;
+  --tag: #e6eef1;
+  --accent: #0a6278;
+  --accent-deep: #074555;
+  --mark: #e9a51c;
+  --band: #083743;
+  --plate: #ffffff;
+  --plate-side: #c3d5db;
+  --plate-line: #b7ccd3;
+  --btn-ink: #ffffff;
+  --focus: #0a6278;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c1a21;
+  --tint: #10222a;
+  --surface: #142932;
+  --ink: #eef6f8;
+  --ink-2: #a5bcc5;
+  --line: #27404b;
+  --tag: #1d3540;
+  --accent: #74cbdf;
+  --accent-deep: #3a8da1;
+  --mark: #f3b93f;
+  --band: #0a3b48;
+  --plate: #1b333e;
+  --plate-side: #0a151a;
+  --plate-line: #3b5966;
+  --btn-ink: #06222a;
+  --focus: #74cbdf;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+}
+h2 {
+  font-size: clamp(1.875rem, 3.6vw, 2.625rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+h3 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+h4 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.125rem, 4vw, 2.5rem);
+}
+.section {
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+  scroll-margin-top: 4rem;
+}
+.tint {
+  background: var(--tint);
+}
+.split {
+  display: grid;
+  gap: 2rem 3rem;
+}
+@media (min-width: 60rem) {
+  .split {
+    grid-template-columns: 17rem 1fr;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--btn-ink);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--plate-line);
+}
+.btn.ghost:hover {
+  border-color: var(--accent);
+}
+.btn.small {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  font-size: 0.9375rem;
+}
+
+.bullets {
+  display: grid;
+  gap: 0.5rem;
+}
+.bullets li {
+  position: relative;
+  padding-left: 1.125rem;
+  line-height: 1.5;
+}
+.bullets li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 0.4375rem;
+  height: 2px;
+  background: var(--accent);
+}
+
+:root:not([data-theme='dark']) app-icon.when-dark,
+:root[data-theme='dark'] app-icon.when-light {
+  display: none;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 20;
+  padding: 0.75rem 1rem;
+  background: var(--accent);
+  color: var(--btn-ink);
+  border-radius: 0.375rem;
+  font-weight: 600;
+}
+.skip:focus {
+  top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media print {
+  app-header,
+  app-stack-trace,
+  .skip,
+  footer {
+    display: none !important;
+  }
+}
