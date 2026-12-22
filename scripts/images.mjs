@@ -1,25 +1,8 @@
-/** Regenerates project images, the social preview and the touch icon. Run: npm run images */
+/** Regenerates the social preview and the touch icon. Run: npm run images */
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { chromium } from 'playwright';
 
-const crops = {
-  'diamond-api-manager': {
-    file: 'diamond-api-manager.png',
-    left: 8,
-    top: 8,
-    width: 1024,
-    height: 672,
-  },
-  'sbs-projects': { file: 'sbs-projects.jpg', left: 0, top: 0, width: 1370, height: 868 },
-};
-for (const [name, { file, ...area }] of Object.entries(crops)) {
-  for (const width of [600, 1000]) {
-    const img = sharp(`scripts/source/${file}`).extract(area).resize({ width });
-    await img.clone().webp({ quality: 80 }).toFile(`public/images/${name}-${width}.webp`);
-    await img.clone().avif({ quality: 58 }).toFile(`public/images/${name}-${width}.avif`);
-  }
-}
 await sharp('public/favicon.svg', { density: 300 })
   .resize(180, 180)
   .flatten({ background: '#083743' })

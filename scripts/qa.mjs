@@ -244,7 +244,7 @@ check(
     'About me',
     'Kendo UI',
     'BDO India LLP',
-    'DiamondApiManager',
+    'Hospital Management System',
     'S K Patel',
     'hrshd.169@gmail.com',
   ].every((t) => text.includes(t)),
@@ -274,7 +274,7 @@ check(
   `title ${seo.title.length}, description ${seo.desc.length} characters`,
 );
 const html = await plain.content();
-check('excluded terms are absent', !/python|\bRAG\b|power bi|tableau/i.test(html));
+check('excluded terms are absent', !/python|\bRAG\b|power bi|tableau|diamond|sbs/i.test(html));
 
 // Loading speed on a mid-range phone: 4x CPU slowdown, fast 3G to slow 4G network
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });

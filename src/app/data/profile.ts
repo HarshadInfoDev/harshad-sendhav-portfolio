@@ -1,6 +1,5 @@
 /**
- * All website content lives here. Every fact comes from the CV in public/cv
- * or from a public GitHub repository. Keep this file and the CV in step.
+ * All website content lives here. Every fact comes from the CV in public/cv. Keep this file and the CV in step.
  */
 export const PROFILE = {
   name: 'Harshad Sendhav',
@@ -173,6 +172,7 @@ export const EXPERIENCE: Role[] = [
           'Design and maintain stored procedures for the sales register and related modules.',
           'Enhanced email and chat screens, mailbox management and real-time messaging with SignalR.',
           'Create ERP-facing APIs and connect ERP data flows to application services.',
+          'Implement calendar and task features for follow-ups, automated payment-reminder emails, and customer-specific templates and reports.',
         ],
       },
       {
@@ -184,6 +184,7 @@ export const EXPERIENCE: Role[] = [
           'Improved document matching and full or partial payment allocation.',
           'Integrated Zoom and Google Meet into calendar and tasks, and Gmail SSO for email workflows.',
           'Implemented rule-engine-based payment reminders and automated emails.',
+          'Develop and maintain ERP API integrations, and enhance workboard, dashboard and reporting features.',
         ],
       },
     ],
@@ -194,6 +195,13 @@ export const EXPERIENCE: Role[] = [
           'Coordinate a 3–4 member development team: task allocation, blockers, code reviews and pull-request merges.',
           'Gather and analyse requirements with domain stakeholders, develop and test features, demonstrate them to QA, and coordinate UAT.',
           'Investigate defects across the frontend, APIs, services and integrations, and verify fixes with unit, integration and end-to-end tests.',
+        ],
+      },
+      {
+        name: 'AI-assisted engineering',
+        points: [
+          'Use Claude Code, OpenAI Codex and GitHub Copilot from requirement analysis through testing, code review and release readiness.',
+          'Run agents in parallel on independent tasks such as Angular screens, .NET services, stored procedures and tests, then integrate and review the output.',
         ],
       },
       {
@@ -235,12 +243,11 @@ export interface Project {
   contribution: string;
   features: string[];
   stack: string[];
-  image?: { file: string; alt: string; width: number; height: number };
-  repo?: string;
-  live?: string;
+  /** Main steps of the workflow, shown as a line above the project name. */
+  flow?: string[];
 }
 
-export const ENTERPRISE_PROJECTS: (Project & { flow: string[] })[] = [
+export const PROJECTS: Project[] = [
   {
     name: 'India Accounts Receivable',
     kind: 'BDO India LLP',
@@ -273,53 +280,30 @@ export const ENTERPRISE_PROJECTS: (Project & { flow: string[] })[] = [
     flow: ['Capture', 'Match', 'Allocate', 'Remind'],
     stack: ['Angular', '.NET', 'PostgreSQL', 'REST APIs', 'ERP APIs'],
   },
-];
-
-export const PUBLIC_PROJECTS: Project[] = [
   {
-    name: 'DiamondApiManager',
-    kind: 'Windows desktop application',
+    name: 'Hospital Management System',
+    kind: 'JVS Technologies Pvt. Ltd.',
     description:
-      'Exchanges diamond inventory with partner companies through their APIs. Each company’s JSON is mapped to one standard format by configuration, not code.',
+      'A hospital product that connects clinical, laboratory and accounting work through .NET microservices.',
     contribution:
-      'I scoped the product, directed Claude Code as the coding agent, and merged the work through pull requests.',
-    features: [
-      'Paginated downloads and batched uploads with safe retry',
-      'API key, bearer, Basic and OAuth 2.0 authentication',
-      'Credentials encrypted with Windows DPAPI',
-      '142 automated tests, run by GitHub Actions against mock company APIs',
-    ],
-    stack: ['C#', '.NET 10', 'WPF', 'MVVM', 'GitHub Actions'],
-    image: {
-      file: 'diamond-api-manager',
-      alt: 'DiamondApiManager download screen with filters and a message confirming a 5% markup on 60 sample diamonds',
-      width: 1024,
-      height: 672,
-    },
-    repo: 'https://github.com/HarshadInfoDev/DiamondApiManager',
+      'Angular Material interfaces, REST APIs and backend functionality across several modules.',
+    features: ['Doctor Workbench', 'Patient Management', 'Laboratory Integration', 'Accounting'],
+    flow: ['Patient', 'Doctor', 'Laboratory', 'Accounts'],
+    stack: ['Angular', 'Angular Material', '.NET microservices', 'PostgreSQL', 'REST APIs'],
   },
   {
-    name: 'SBS Projects Website',
-    kind: 'Business website',
+    name: 'Direct Tax Compliance',
+    kind: 'BDO India LLP',
     description:
-      'A website for an interior design, furniture and turnkey projects business in Ahmedabad. Pages are prerendered for speed and local search.',
+      'A direct tax application organised around more than 50 clauses.',
     contribution:
-      'I directed the build with Claude Code, from Angular architecture and design tokens to SEO and automated deployment.',
+      'Frontend development: clause-based screens and their integration into the application.',
     features: [
-      'Seven prerendered pages with structured data',
-      'Interactive budget planner and design comparison slider',
-      'Validated enquiry form with WhatsApp hand-off',
-      'Automated deployment and live-site checks',
+      'Clause-based interfaces',
+      '50+ clauses covered by the application',
+      'Kendo UI components',
     ],
-    stack: ['Angular 22', 'TypeScript', 'SCSS', 'GitHub Pages'],
-    image: {
-      file: 'sbs-projects',
-      alt: 'SBS Projects home page with a living room photo and the headline Interiors planned with care, built to last',
-      width: 1370,
-      height: 868,
-    },
-    repo: 'https://github.com/HarshadInfoDev/SBS-Projects-Website',
-    live: 'https://harshadinfodev.github.io/SBS-Projects-Website/',
+    stack: ['Angular', 'Kendo UI'],
   },
 ];
 

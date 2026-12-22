@@ -88,3 +88,9 @@ article .bullets {
     top: 6rem;
   }
 }
+
+@media (min-width: 48rem) {
+  .groups > :first-child {
+    grid-row: span 2;
+  }
+}
