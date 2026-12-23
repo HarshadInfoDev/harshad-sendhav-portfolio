@@ -223,11 +223,39 @@ a:hover {
     animation: none !important;
   }
 }
+/* Paper is white, so both themes print with the light text colours. */
 @media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --tint: #ffffff;
+    --surface: #ffffff;
+    --ink: #0d222b;
+    --ink-2: #47606b;
+    --line: #d3dfe3;
+    --tag: #e6eef1;
+    --accent: #0a6278;
+    --mark: #e9a51c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
   app-header,
   app-stack-trace,
+  .btn,
   .skip,
   footer {
     display: none !important;
+  }
+  .section {
+    padding-block: 1.25rem;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  li {
+    break-inside: avoid-page;
   }
 }
