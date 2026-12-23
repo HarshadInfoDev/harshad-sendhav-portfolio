@@ -255,7 +255,12 @@ a:hover {
   h4 {
     break-after: avoid;
   }
-  li {
+  li,
+  p {
     break-inside: avoid-page;
+  }
+  /* A whole job may continue on the next page, or it would leave most of a page empty. */
+  .timeline > li {
+    break-inside: auto;
   }
 }
