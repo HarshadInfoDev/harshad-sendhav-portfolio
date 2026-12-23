@@ -71,3 +71,18 @@ button:hover {
 :host {
   --focus: #ffd374;
 }
+
+/* The dark band and buttons make no sense on paper. */
+@media print {
+  section {
+    background: none;
+    color: var(--ink-2);
+  }
+  h2,
+  .mail a {
+    color: var(--ink);
+  }
+  button {
+    display: none;
+  }
+}
