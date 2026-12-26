@@ -130,12 +130,11 @@ export class Wall {
   private readonly v = new Vector3();
 
   constructor(private readonly init: StageInit) {
-    this.renderer = new WebGLRenderer({
-      canvas: init.canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    // Some engines offer WebGL to the page but not to workers.
+    const options = { alpha: true, antialias: true, powerPreference: 'high-performance' } as const;
+    const context = init.canvas.getContext('webgl2', options);
+    if (!context) throw new Error('No WebGL in workers');
+    this.renderer = new WebGLRenderer({ canvas: init.canvas, context, ...options });
     this.grid = init.lite ? LITE : FULL;
     this.count = this.grid.cols * this.grid.rows;
     this.still = init.still;

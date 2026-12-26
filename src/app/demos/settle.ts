@@ -84,7 +84,6 @@ const rupees = (amount: number) =>
       container-type: inline-size;
       position: relative;
       width: 100%;
-      aspect-ratio: 5/4;
       overflow: clip;
       overflow-clip-margin: 1rem;
       font-variant-numeric: tabular-nums;

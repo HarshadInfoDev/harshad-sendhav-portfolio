@@ -66,6 +66,10 @@ for (const [name, width, height] of [
       await page.waitForTimeout(60);
     }
     await page.waitForLoadState('networkidle');
+    for (const image of await page.locator('main img').all()) {
+      await image.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(150);
+    }
     // Lazy images may still be on their way; give up only after five seconds.
     await page
       .waitForFunction(

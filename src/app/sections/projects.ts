@@ -146,9 +146,20 @@ import { VisitDemo } from '../demos/visit';
     article + article {
       border-top: 1px solid var(--line);
     }
+    /* At least 5:4, taller when a preview needs it. Safari does not grow an aspect-ratio box. */
     .demo {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       min-width: 0;
       perspective: 90rem;
+    }
+    .demo::before {
+      content: '';
+      grid-area: 1 / 1;
+      padding-bottom: 80%;
+    }
+    .demo > * {
+      grid-area: 1 / 1;
     }
     h4 {
       font-size: clamp(2.125rem, 4vw, 4rem);
@@ -196,7 +207,7 @@ import { VisitDemo } from '../demos/visit';
     }
     @media print {
       .demo {
-        display: none;
+        display: none !important;
       }
       article {
         padding-block: 1rem;

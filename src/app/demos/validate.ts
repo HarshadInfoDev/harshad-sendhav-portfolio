@@ -110,7 +110,6 @@ const PROBLEMS = [
       container-type: inline-size;
       position: relative;
       width: 100%;
-      aspect-ratio: 5 / 4;
       overflow: clip;
     }
     /* The host cannot query itself, so the frame below carries the responsive layout. */

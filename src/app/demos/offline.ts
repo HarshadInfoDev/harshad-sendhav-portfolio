@@ -126,7 +126,6 @@ const CROSSING_MS = 700;
       container-type: inline-size;
       position: relative;
       width: 100%;
-      aspect-ratio: 5/4;
       overflow: clip;
       overflow-clip-margin: 1rem;
     }
