@@ -13,15 +13,16 @@ import { Rect, SOFTWARE, StageFrame, StageMessage, StageReply } from './protocol
 const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const OFF: Rect = [0, -9999, 1, 1];
 
-function hasGraphicsCard(doc: Document): boolean {
+/** Without WebGL there is nothing to try; with it, a real graphics card is needed unless forced. */
+function canDraw(doc: Document, forced: boolean): boolean {
   const gl = doc
     .createElement('canvas')
-    .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: !forced });
   if (!gl) return false;
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const card = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return !SOFTWARE.test(card);
+  return forced || !SOFTWARE.test(card);
 }
 
 /**
@@ -76,7 +77,7 @@ export class Stage {
       this.worker = undefined;
     };
     // Ask before downloading the engine: without a graphics card the posters are the better page.
-    if (mode !== 'force' && mode !== 'still' && !hasGraphicsCard(this.doc)) return stop();
+    if (!canDraw(this.doc, mode === 'force' || mode === 'still')) return stop();
     let offscreen: OffscreenCanvas;
     try {
       this.worker = new Worker(new URL('./stage.worker', import.meta.url), { type: 'module' });

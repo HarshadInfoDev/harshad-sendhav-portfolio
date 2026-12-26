@@ -66,6 +66,14 @@ for (const [name, width, height] of [
       await page.waitForTimeout(60);
     }
     await page.waitForLoadState('networkidle');
+    // Lazy images may still be on their way; give up only after five seconds.
+    await page
+      .waitForFunction(
+        () => [...document.images].every((i) => i.complete && i.naturalWidth > 0),
+        null,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
     const state = await page.evaluate(() => ({
       overflow:
         Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
@@ -87,8 +95,37 @@ for (const [name, width, height] of [
     await page.evaluate(() => scrollTo(0, 0));
     await page.addScriptTag({ content: axe });
     const audit = await page.evaluate(() => axe.run());
-    const bad = audit.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).slice(0, 3)}`);
+    const bad = audit.violations.map(
+      (v) =>
+        `${v.id}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target} ${n.any[0]?.message ?? ''}`)
+          .join('; ')}`,
+    );
     const label = `${name} ${width}px ${theme}`;
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll('#projects article')].flatMap((a) => {
+        const texts = [...a.querySelectorAll('.text > *')].map((e) => e.getBoundingClientRect());
+        return [...a.querySelectorAll('.demo button, .demo input, .demo p')].flatMap((e) => {
+          const r = e.getBoundingClientRect();
+          const hit =
+            r.width > 1 &&
+            texts.some(
+              (t) =>
+                r.left < t.right - 4 &&
+                r.right > t.left + 4 &&
+                r.top < t.bottom - 4 &&
+                r.bottom > t.top + 4,
+            );
+          return hit ? [`${a.querySelector('h4').textContent}: ${e.className || e.tagName}`] : [];
+        });
+      }),
+    );
+    check(
+      `${label}: previews stay clear of the text`,
+      !covered.length,
+      covered.slice(0, 4).join(', '),
+    );
     check(
       `${label}: no sideways scroll, posters load, right theme, 44px buttons`,
       state.overflow <= 0 && state.images && state.theme === theme && !state.small,
