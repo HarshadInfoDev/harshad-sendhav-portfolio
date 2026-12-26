@@ -6,7 +6,10 @@ import { serve } from './serve.mjs';
 const site = await serve(4310);
 const ios = process.argv[2] === 'ios';
 const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
-await new Promise((r) => setTimeout(r, 2500));
+for (let i = 0; i < 60; i++) {
+  await new Promise((r) => setTimeout(r, 1000));
+  if (await fetch('http://localhost:4444/status').then((r) => r.ok, () => false)) break;
+}
 const call = async (method, path, body) => {
   const r = await fetch(`http://localhost:4444${path}`, { method, headers: { 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
   const j = await r.json();
@@ -32,7 +35,7 @@ const shot = async (name) => {
   for (let i = 0; i < data.length; i += 3000) console.log(`IMG ${id} ${data.slice(i, i + 3000)}`);
 };
 const state = () => js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
-  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,ua:navigator.userAgent}`);
+  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,fallback:document.documentElement.dataset.fallback,ua:navigator.userAgent}`);
 try {
   await call('POST', at('/timeouts'), { script: 60000, pageLoad: 60000 });
   if (!ios) await call('POST', at('/window/rect'), { width: 1440, height: 900 });
@@ -42,6 +45,10 @@ try {
     await shot('entrance');
   }
   await wait(2500);
+  console.log('PROBE', JSON.stringify(await later(`const done=arguments[arguments.length-1];const o={};
+    for(const f of [true,false]){const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:f});o['page caveat='+f]=!!g}
+    const w=new Worker(URL.createObjectURL(new Blob(['const o={};for(const f of [undefined,true,false]){try{const c=new OffscreenCanvas(8,8);const g=c.getContext("webgl2",f===undefined?{}:{failIfMajorPerformanceCaveat:f});o["worker caveat="+f]=!!g}catch(e){o["worker caveat="+f]=String(e)}}try{const g=new OffscreenCanvas(8,8).getContext("webgl");o.webgl1=!!g}catch(e){o.webgl1=String(e)}o.raf=typeof requestAnimationFrame;postMessage(o)'])));
+    w.onmessage=e=>done({...o,...e.data});w.onerror=e=>done({...o,err:e.message});setTimeout(()=>done({...o,timeout:true}),8000)`)));
   console.log('STATE', JSON.stringify(await state()));
   await shot('hero');
   // Real scrolling, with the page's own frame rate and the errors it meets.

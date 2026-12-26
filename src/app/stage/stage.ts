@@ -71,24 +71,26 @@ export class Stage {
     const root = this.doc.documentElement;
     const canvas = this.canvas().nativeElement;
     const mode = new URLSearchParams(location.search).get('stage');
-    const stop = () => {
+    const stop = (reason = '') => {
+      // For support: document.documentElement.dataset.fallback says why the stills are showing.
+      if (reason) root.dataset['fallback'] = reason;
       root.classList.remove('js3d', 'stage-live', 'late3d');
       this.worker?.terminate();
       this.worker = undefined;
     };
     // Ask before downloading the engine: without a graphics card the posters are the better page.
-    if (!canDraw(this.doc, mode === 'force' || mode === 'still')) return stop();
+    if (!canDraw(this.doc, mode === 'force' || mode === 'still')) return stop('no graphics card');
     let offscreen: OffscreenCanvas;
     try {
       this.worker = new Worker(new URL('./stage.worker', import.meta.url), { type: 'module' });
       offscreen = canvas.transferControlToOffscreen();
-    } catch {
-      return stop();
+    } catch (error) {
+      return stop(String(error));
     }
     const send = (message: StageMessage, transfer: Transferable[] = []) =>
       this.worker?.postMessage(message, transfer);
     const dpr = () => Math.min(devicePixelRatio, lite ? 1.75 : 2);
-    this.worker.onerror = stop;
+    this.worker.onerror = (e) => stop(`worker: ${e.message ?? 'failed to load'}`);
     this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
       switch (data.type) {
         case 'ready':
@@ -112,7 +114,7 @@ export class Stage {
           }
           break;
         case 'fail':
-          stop();
+          stop(data.reason);
       }
     };
     send(
