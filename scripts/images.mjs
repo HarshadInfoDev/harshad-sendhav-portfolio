@@ -16,7 +16,7 @@ const html = `<style>
 *{margin:0;box-sizing:border-box}
 body{width:1200px;height:630px;background:radial-gradient(ellipse 60% 90% at 50% 50%,#7d1a2b,#430b15);font-family:A;color:#fbf5f2;position:relative;overflow:hidden}
 h1{position:absolute;inset:92px 48px auto;display:flex;justify-content:space-between;font-size:176px;line-height:.8;letter-spacing:-.03em;font-weight:800;font-stretch:75%}
-img{position:absolute;height:600px;bottom:-8px;left:50%;transform:translateX(-41.5%)}
+img{position:absolute;height:818px;bottom:-76px;left:50%;transform:translateX(-43%)}
 p{position:absolute;bottom:52px;font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.02em}
 </style><h1><span>Harshad</span><span>Sendhav</span></h1><img src="data:image/webp;base64,${figure}">
 <p style="left:52px">Full-Stack<br>Software Engineer</p><p style="right:52px;text-align:right">Angular, .NET, C#<br>6+ years</p>`;

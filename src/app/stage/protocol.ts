@@ -42,7 +42,11 @@ export interface StageFrame {
 export type StageMessage =
   | StageInit
   | StageFrame
-  | { type: 'enter'; /** Play the entrance. */ entrance: boolean }
+  | {
+      type: 'enter';
+      /** Assemble from dust, or burst from the still portrait and assemble again. */
+      entrance: 'assemble' | 'burst';
+    }
   | { type: 'pointer'; x: number; y: number; on: boolean }
   /** A wave runs through the blocks from this point. */
   | { type: 'pulse'; x: number; y: number }
@@ -60,4 +64,4 @@ export type StageReply =
   | { type: 'ready' }
   | { type: 'drawn' }
   | { type: 'settled'; times: FrameTimes }
-  | { type: 'fail'; reason: string };
+  | { type: 'fail'; reason: string; /** The graphics context was lost. */ lost: boolean };

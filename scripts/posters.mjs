@@ -12,7 +12,7 @@ const browser = await chromium.launch({
   args: SOFTWARE_GL,
 });
 const page = await browser.newPage({
-  viewport: { width: 1600, height: 1000 },
+  viewport: { width: 1700, height: 1100 },
   deviceScaleFactor: 1.5,
 });
 await page.goto(`${site.url}?stage=still`);
@@ -28,7 +28,13 @@ for (const [slot, at] of [
     'stack',
     () => document.querySelectorAll('[data-layer]')[1].getBoundingClientRect().top + scrollY,
   ],
-  ['contact', () => document.body.scrollHeight],
+  [
+    'contact',
+    () =>
+      document.querySelector('[data-slot="contact"]').getBoundingClientRect().bottom +
+      scrollY -
+      innerHeight,
+  ],
 ]) {
   const top = Math.round(await page.evaluate(at));
   await page.evaluate((y) => {
@@ -42,10 +48,27 @@ for (const [slot, at] of [
   await page.waitForTimeout(300);
   const image = await page.screenshot({ omitBackground: true });
   const file = `public/portrait/${slot}-poster.webp`;
-  // The slots crop nothing: trim the empty canvas and let CSS stand the figure on the slot's floor.
-  const info = await sharp(image)
-    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 8 })
-    .resize({ width: 960, height: 1200, fit: 'inside', withoutEnlargement: true })
+  // The same box that stage/wall.ts fits into the slot, plus 10% on every side (see .slot img).
+  const [w, h] = slot === 'stack' ? [58 * 1.72, 17 * 4 + 58 * 0.8] : [72, 90];
+  const box = await page.evaluate((name) => {
+    const r = document.querySelector(`[data-slot="${name}"]`).getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
+  }, slot);
+  const scale = Math.min(box.w / w, box.h / h) * 1.2 * 1.5;
+  const size = [Math.round(w * scale), Math.round(h * scale)];
+  const edge = 1600;
+  const none = { r: 0, g: 0, b: 0, alpha: 0 };
+  const padded = await sharp(image)
+    .extend({ top: edge, bottom: edge, left: edge, right: edge, background: none })
+    .toBuffer();
+  const info = await sharp(padded)
+    .extract({
+      left: Math.round(box.x * 1.5 + edge - size[0] / 2),
+      top: Math.round(box.y * 1.5 + edge - size[1] / 2),
+      width: size[0],
+      height: size[1],
+    })
+    .resize({ height: 1200, withoutEnlargement: true })
     .webp({ quality: 80, alphaQuality: 85 })
     .toFile(file);
   console.log(

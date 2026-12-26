@@ -5,16 +5,19 @@ import { Wall } from './wall';
 const reply = (message: StageReply) => postMessage(message);
 let wall: Wall | undefined;
 let ready = false;
+let failed = false;
 let running = false;
 let entered = false;
 let drawn = false;
 let last = 0;
 let times: number[] = [];
 
-function fail(error: unknown): void {
+function fail(error: unknown, lost = wall?.lost ?? false): void {
+  if (failed) return;
+  failed = true;
   ready = false;
   wall = undefined;
-  reply({ type: 'fail', reason: error instanceof Error ? error.message : String(error) });
+  reply({ type: 'fail', reason: error instanceof Error ? error.message : String(error), lost });
 }
 
 function tick(now: number): void {
@@ -50,10 +53,14 @@ addEventListener('message', async ({ data }: MessageEvent<StageMessage>) => {
     case 'init':
       try {
         wall = new Wall(data);
-        data.canvas.addEventListener('webglcontextlost', () => fail('Graphics context lost'));
+        data.canvas.addEventListener('webglcontextlost', () => fail('Graphics context lost', true));
         await wall.start();
+        // Posters and tests jump straight to later scenes, so they wait for every portrait.
+        const rest = wall.finish();
+        if (data.still) await rest;
         ready = true;
         reply({ type: 'ready' });
+        rest.then(wake, fail);
       } catch (error) {
         return fail(error);
       }

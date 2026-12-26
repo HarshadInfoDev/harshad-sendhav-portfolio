@@ -120,7 +120,7 @@ export class Wall {
   private closing = 1;
   private spin = 0;
   private born = -1;
-  private entrance = true;
+  private burst = false;
   private readonly wave = { x: 0, y: 0, born: -1 };
   private readonly pointer = { x: 0, y: 0, on: 0, tx: 0, ty: 0, ton: 0 };
   private light: number;
@@ -206,21 +206,28 @@ export class Wall {
   }
 
   async start(): Promise<void> {
-    const [hero, about, contact] = await Promise.all(
-      ['hero', 'about', 'contact'].map((name) => load(this.init.portraits, name, this.grid)),
-    );
-    this.hero = relief(this.grid, hero.picture);
-    this.about = relief(this.grid, about.picture);
-    this.contact = relief(this.grid, contact.picture);
+    // Only the first portrait holds up the entrance. The others follow (see finish).
+    const hero = await load(this.init.portraits, 'hero', this.grid);
+    this.hero = this.about = this.contact = relief(this.grid, hero.picture);
     this.stack = slabs(this.grid);
-    this.uniforms.uA.value = this.texture(hero.bitmap);
-    this.uniforms.uB.value = this.texture(about.bitmap);
-    this.uniforms.uC.value = this.texture(contact.bitmap);
+    const first = this.texture(hero.bitmap);
+    this.uniforms.uA.value = this.uniforms.uB.value = this.uniforms.uC.value = first;
     this.uniforms.uCell.value = [1 / this.grid.cols, 1 / this.grid.rows];
     this.build();
     this.studio();
     this.resize(this.init.width, this.init.height, this.init.dpr);
     await this.renderer.compileAsync(this.scene, this.camera);
+  }
+
+  /** Loads the portraits further down the page. */
+  async finish(): Promise<void> {
+    const [about, contact] = await Promise.all(
+      ['about', 'contact'].map((name) => load(this.init.portraits, name, this.grid)),
+    );
+    this.about = relief(this.grid, about.picture);
+    this.contact = relief(this.grid, contact.picture);
+    this.uniforms.uB.value = this.texture(about.bitmap);
+    this.uniforms.uC.value = this.texture(contact.bitmap);
   }
 
   private texture(bitmap: ImageBitmap): Texture {
@@ -334,6 +341,10 @@ export class Wall {
     generator.dispose();
   }
 
+  get lost(): boolean {
+    return this.renderer.getContext().isContextLost();
+  }
+
   resize(width: number, height: number, dpr: number): void {
     this.width = width;
     this.height = height;
@@ -354,8 +365,8 @@ export class Wall {
     }
     this.target = target;
   }
-  enter(entrance: boolean): void {
-    this.entrance = entrance;
+  enter(entrance: 'assemble' | 'burst'): void {
+    this.burst = entrance === 'burst';
   }
   pulse(x: number, y: number): void {
     Object.assign(this.wave, { x, y, born: 0 });
@@ -389,7 +400,7 @@ export class Wall {
     p.y = mix(p.y, p.ty, ease * 0.7);
     p.on = mix(p.on, p.ton, ease * 0.5);
     this.light = mix(this.light, this.lightTarget, this.still ? 1 : 1 - Math.exp(-dt * 5));
-    const intro = this.still || !this.entrance ? 1 : clamp((now - this.born) / 3000);
+    const intro = this.still ? 1 : this.arrival(now - this.born);
     if (this.wave.born === 0) this.wave.born = now;
     const age = this.wave.born > 0 ? (now - this.wave.born) / 1500 : 1;
     if (age >= 1) this.wave.born = -1;
@@ -402,6 +413,7 @@ export class Wall {
 
     return (
       intro < 1 ||
+      now - this.born < 100 ||
       age < 1 ||
       Math.abs(this.t - f.t) > 0.0005 ||
       Math.abs(this.step - f.step) > 0.001 ||
@@ -411,6 +423,13 @@ export class Wall {
       Math.abs(p.on - p.ton) > 0.004 ||
       Math.abs(this.light - this.lightTarget) > 0.004
     );
+  }
+
+  /** Progress of the entrance: 0 is dust, 1 is assembled. A burst goes most of the way back first. */
+  private arrival(ms: number): number {
+    if (!this.burst) return clamp(ms / 3000);
+    const back = 900;
+    return ms < back ? 1 - 0.68 * smooth(ms / back) : clamp(0.32 + (0.68 * (ms - back)) / 2300);
   }
 
   private lights(): void {

@@ -72,7 +72,7 @@ const driverShot = async (name) => {
 };
 const state = () =>
   js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
-  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,fallback:document.documentElement.dataset.fallback,ua:navigator.userAgent}`);
+  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,fallback:document.documentElement.dataset.fallback,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,ua:navigator.userAgent}`);
 try {
   await call('POST', at('/timeouts'), { script: 60000, pageLoad: 60000 });
   if (!ios) await call('POST', at('/window/rect'), { width: 1440, height: 900 });
@@ -83,12 +83,25 @@ try {
   await wait(1500);
   await driverShot('control');
   await shot('control');
+  // Theory: closing a throwaway page context also closes the worker's.
+  for (const close of [true, false])
+    console.log(
+      'LOSE',
+      close,
+      JSON.stringify(
+        await later(
+          `const done=arguments[arguments.length-1];const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(arguments[0])g.getExtension('WEBGL_lose_context').loseContext();
+      const w=new Worker(URL.createObjectURL(new Blob(['const g=new OffscreenCanvas(300,300).getContext("webgl2");const o=[g.isContextLost()];setTimeout(()=>o.push(g.isContextLost()),300);setTimeout(()=>{o.push(g.isContextLost(),!!g.createShader(g.VERTEX_SHADER));postMessage(o)},1500)'])));w.onmessage=e=>done(e.data);setTimeout(()=>done('timeout'),9000)`,
+          close,
+        ),
+      ),
+    );
   await call('POST', at('/url'), { url: `${site.url}` });
   for (const t of [250, 500, 500, 500, 700]) {
     await wait(t);
     await shot('entrance');
   }
-  await wait(2500);
+  await wait(6000);
   console.log(
     'PROBE',
     JSON.stringify(
@@ -113,7 +126,7 @@ try {
       sel,
       off,
     );
-    await wait(1600);
+    await wait(ios ? 3500 : 1600);
     await shot(name);
   };
   await go('#about', ios ? -0.45 : -0.5, 'hero-to-about');

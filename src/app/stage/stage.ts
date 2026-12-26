@@ -6,7 +6,6 @@ import {
   ElementRef,
   afterNextRender,
   inject,
-  viewChild,
 } from '@angular/core';
 import { Rect, SOFTWARE, StageFrame, StageMessage, StageReply } from './protocol';
 
@@ -21,7 +20,6 @@ function canDraw(doc: Document, forced: boolean): boolean {
   if (!gl) return false;
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const card = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
   return forced || !SOFTWARE.test(card);
 }
 
@@ -37,7 +35,7 @@ function canDraw(doc: Document, forced: boolean): boolean {
 @Component({
   selector: 'app-stage',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<canvas #canvas aria-hidden="true"></canvas>`,
+  template: `<canvas aria-hidden="true"></canvas>`,
   styles: `
     canvas {
       position: fixed;
@@ -51,27 +49,26 @@ function canDraw(doc: Document, forced: boolean): boolean {
 })
 export class Stage {
   private readonly doc = inject(DOCUMENT);
-  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private worker?: Worker;
+  private restarted = false;
 
   constructor() {
     afterNextRender(() => {
       const root = this.doc.documentElement;
       if (!root.classList.contains('js3d')) return;
-      const small = innerWidth < 768;
-      const begin = () => this.start(small);
-      // On phones the text and the first tap come first.
-      if (small && 'requestIdleCallback' in window) requestIdleCallback(begin, { timeout: 1500 });
-      else setTimeout(begin, 60);
+      setTimeout(() => this.start(innerWidth < 768), 30);
     });
   }
 
   private start(lite: boolean): void {
     const root = this.doc.documentElement;
-    const canvas = this.canvas().nativeElement;
+    const canvas = this.host.nativeElement.querySelector('canvas')!;
     const mode = new URLSearchParams(location.search).get('stage');
+    const life = new AbortController();
     const stop = (reason = '') => {
+      life.abort();
       // For support: document.documentElement.dataset.fallback says why the stills are showing.
       if (reason) root.dataset['fallback'] = reason;
       root.classList.remove('js3d', 'stage-live', 'late3d');
@@ -94,15 +91,15 @@ export class Stage {
     this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
       switch (data.type) {
         case 'ready':
-          // The still portrait may already be standing in (index.html): then there is no entrance.
-          send({ type: 'enter', entrance: !root.classList.contains('late3d') });
+          // If the still portrait is already standing in (index.html), the entrance starts from it.
+          send({
+            type: 'enter',
+            entrance: root.classList.contains('late3d') ? 'burst' : 'assemble',
+          });
           break;
         case 'drawn':
           root.classList.add('stage-live');
-          if (root.classList.contains('late3d')) {
-            root.classList.remove('late3d');
-            send({ type: 'pulse', x: innerWidth / 2, y: innerHeight / 2 });
-          }
+          root.classList.remove('late3d');
           break;
         case 'settled':
           if (mode) root.dataset['stage'] = 'settled';
@@ -115,6 +112,13 @@ export class Stage {
           break;
         case 'fail':
           stop(data.reason);
+          // Phones drop graphics contexts under pressure. Try once more on a fresh canvas.
+          if (data.lost && !this.restarted) {
+            this.restarted = true;
+            canvas.replaceWith(canvas.cloneNode());
+            root.classList.add('js3d', 'late3d');
+            setTimeout(() => this.start(lite), 400);
+          }
       }
     };
     send(
@@ -162,8 +166,11 @@ export class Stage {
       queue();
     });
     theme.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    const life = new AbortController();
     const passive = { passive: true, signal: life.signal };
+    life.signal.addEventListener('abort', () => {
+      resize.disconnect();
+      theme.disconnect();
+    });
     addEventListener('scroll', queue, passive);
     const point = (e: PointerEvent) =>
       send({ type: 'pointer', x: e.clientX, y: e.clientY, on: true });
@@ -188,12 +195,7 @@ export class Stage {
       passive,
     );
     update();
-    this.destroyRef.onDestroy(() => {
-      life.abort();
-      resize.disconnect();
-      theme.disconnect();
-      stop();
-    });
+    this.destroyRef.onDestroy(() => stop());
   }
 
   private rect(slot: string): Rect {

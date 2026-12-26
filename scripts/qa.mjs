@@ -79,8 +79,7 @@ for (const [name, width, height] of [
       )
       .catch(() => {});
     const state = await page.evaluate(() => ({
-      overflow:
-        Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
+      overflow: (scrollTo({ left: 60, behavior: 'instant' }), Math.round(scrollX)),
       theme: document.documentElement.dataset.theme,
       images: [...document.images].every((i) => i.complete && i.naturalWidth > 0),
       small: [...document.querySelectorAll('button, a.btn')].filter((e) => {
@@ -97,6 +96,7 @@ for (const [name, width, height] of [
       }).length,
     }));
     await page.evaluate(() => scrollTo(0, 0));
+    await page.addStyleTag({ content: '.demo > * { content-visibility: visible !important }' });
     await page.addScriptTag({ content: axe });
     const audit = await page.evaluate(() => axe.run());
     const bad = audit.violations.map(
@@ -107,6 +107,7 @@ for (const [name, width, height] of [
           .join('; ')}`,
     );
     const label = `${name} ${width}px ${theme}`;
+    // Off-screen previews are not laid out until they come near. Judge them as a visitor sees them.
     const covered = await page.evaluate(() =>
       [...document.querySelectorAll('#projects article')].flatMap((a) => {
         const texts = [...a.querySelectorAll('.text > *')].map((e) => e.getBoundingClientRect());

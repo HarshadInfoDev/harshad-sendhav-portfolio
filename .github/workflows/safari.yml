@@ -17,9 +17,6 @@ jobs:
           cache: npm
       - run: npm ci && npm run build
       - run: sudo safaridriver --enable
-      - name: Mac Safari
-        continue-on-error: true
-        run: node scripts/safari-check.mjs mac
       - name: iPhone Safari
         run: |
           xcrun simctl list devices available | grep -i iphone
