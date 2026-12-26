@@ -81,8 +81,8 @@ addEventListener('message', async ({ data }: MessageEvent<StageMessage>) => {
     case 'size':
       if (ready) wall?.resize(data.width, data.height, data.dpr);
       break;
-    case 'theme':
-      wall?.theme(data.light);
+    case 'look':
+      wall?.dress(data.look);
       break;
   }
   wake();

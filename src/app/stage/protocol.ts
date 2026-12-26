@@ -6,13 +6,23 @@ export const SOFTWARE = /swiftshader|llvmpipe|software|basic render/i;
 /** Centre x, centre y, width, height. */
 export type Rect = readonly [number, number, number, number];
 
+/** The chapter's colours, read from CSS. */
+export interface Look {
+  /** Block sides and unlit slabs. */
+  block: string;
+  /** The active layer. */
+  glow: string;
+  /** 0 for a dark stage, 1 for a paper one. */
+  lit: number;
+}
+
 export interface StageInit {
   type: 'init';
   canvas: OffscreenCanvas;
   width: number;
   height: number;
   dpr: number;
-  light: boolean;
+  look: Look;
   /** Fewer blocks and no shadows. */
   lite: boolean;
   /** Draw even without a graphics card (tests and poster images). */
@@ -51,7 +61,7 @@ export type StageMessage =
   /** A wave runs through the blocks from this point. */
   | { type: 'pulse'; x: number; y: number }
   | { type: 'size'; width: number; height: number; dpr: number }
-  | { type: 'theme'; light: boolean };
+  | { type: 'look'; look: Look };
 
 /** Frame times in milliseconds since the last reply, for ?stage=stats. */
 export interface FrameTimes {

@@ -83,7 +83,7 @@ const SLIDE_MS = 200;
       --s: 14.2cqi;
       --tilt: 40deg;
       --spin: -22deg;
-      --sel: var(--light);
+      --sel: var(--mark);
       --sel-ink: var(--on-light);
       display: grid;
       grid-template: 1fr auto / 1fr auto;
@@ -92,10 +92,6 @@ const SLIDE_MS = 200;
       width: 100%;
       overflow: clip;
       overflow-clip-margin: 1rem;
-    }
-    :host-context([data-theme='light']) {
-      --sel: var(--pool);
-      --sel-ink: var(--light);
     }
     .view {
       position: absolute;

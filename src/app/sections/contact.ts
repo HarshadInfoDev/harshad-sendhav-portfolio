@@ -7,12 +7,14 @@ import { Icon } from '../ui/icon';
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="contact" aria-labelledby="con-h">
+    <section id="contact" data-scene="close" aria-labelledby="con-h">
       <div class="wrap grid">
         <div class="text">
           <h2 id="con-h">
-            <span class="ln">Have an</span> <span class="ln">opportunity?</span>
-            <span class="ln">Let’s connect.</span>
+            <span class="ln">Have an</span>&ngsp;<span class="ln">opportunity?</span>&ngsp;<span
+              class="ln"
+              >Let’s connect.</span
+            >
           </h2>
           <p class="lede">
             I’m looking for senior full-stack, Angular and .NET roles. Email is the quickest way to
@@ -54,14 +56,6 @@ import { Icon } from '../ui/icon';
     section {
       position: relative;
       padding-top: clamp(5rem, 11vw, 10rem);
-    }
-    /* The house lights fade as the closing scene opens. */
-    section::before {
-      content: '';
-      position: absolute;
-      inset: 0 0 auto;
-      height: 60svh;
-      background: linear-gradient(var(--stage), transparent);
     }
     .text {
       position: relative;

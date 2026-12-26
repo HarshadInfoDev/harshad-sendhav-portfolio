@@ -7,7 +7,7 @@ import {
   afterNextRender,
   inject,
 } from '@angular/core';
-import { Rect, SOFTWARE, StageFrame, StageMessage, StageReply } from './protocol';
+import { Look, Rect, SOFTWARE, StageFrame, StageMessage, StageReply } from './protocol';
 
 const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const OFF: Rect = [0, -9999, 1, 1];
@@ -86,6 +86,11 @@ export class Stage {
     }
     const send = (message: StageMessage, transfer: Transferable[] = []) =>
       this.worker?.postMessage(message, transfer);
+    const look = (): Look => {
+      const css = getComputedStyle(root);
+      const read = (name: string) => css.getPropertyValue(name).trim();
+      return { block: read('--block'), glow: read('--glow'), lit: Number(read('--lit')) };
+    };
     const dpr = () => Math.min(devicePixelRatio, lite ? 1.75 : 2);
     this.worker.onerror = (e) => stop(`worker: ${e.message ?? 'failed to load'}`);
     this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
@@ -128,7 +133,7 @@ export class Stage {
         width: canvas.clientWidth,
         height: canvas.clientHeight,
         dpr: dpr(),
-        light: root.dataset['theme'] === 'light',
+        look: look(),
         lite,
         force: mode === 'force' || mode === 'still',
         still: mode === 'still',
@@ -146,6 +151,7 @@ export class Stage {
       // Nothing to draw and nothing was drawn: leave the worker asleep.
       if (frame.visible || shown || mode) send(frame);
       shown = frame.visible;
+      canvas.style.visibility = shown ? '' : 'hidden';
     };
     const queue = () => {
       if (queued) return;
@@ -158,14 +164,16 @@ export class Stage {
     });
     resize.observe(canvas);
     resize.observe(this.doc.body);
-    const theme = new MutationObserver(() => {
-      send({ type: 'theme', light: root.dataset['theme'] === 'light' });
-      // The light arrives from the lamp button.
-      const lamp = this.doc.querySelector('.theme')?.getBoundingClientRect();
-      if (lamp) send({ type: 'pulse', x: lamp.x + lamp.width / 2, y: lamp.y + lamp.height / 2 });
+    const theme = new MutationObserver((changes) => {
+      send({ type: 'look', look: look() });
+      // When the lamp is switched, the light arrives from its button as a wave.
+      if (changes.some((c) => c.attributeName === 'data-theme')) {
+        const lamp = this.doc.querySelector('.theme')?.getBoundingClientRect();
+        if (lamp) send({ type: 'pulse', x: lamp.x + lamp.width / 2, y: lamp.y + lamp.height / 2 });
+      }
       queue();
     });
-    theme.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    theme.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-scene'] });
     const passive = { passive: true, signal: life.signal };
     life.signal.addEventListener('abort', () => {
       resize.disconnect();

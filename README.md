@@ -6,22 +6,24 @@ Built with Angular 22 (standalone components, signals, SCSS) and prerendered to 
 
 ## The design: Red Ledger
 
-Named after the red cloth-bound account books that merchants in Gujarat keep, because most of the work shown here is about receivables. Four materials carry the whole site:
+Named after the red cloth-bound account books that merchants in Gujarat keep, because most of the work shown here is about receivables. The page is bound like one:
+
+- **Three chapters of colour.** Red cloth for the cover and the close, blue-black ink for the portrait and the project work, white paper for the skills and the career. The page fades from one to the next as you scroll, and the 3D lights follow.
 
 - **Lacquered blocks.** One wall of 6,480 blocks (2,420 on phones) forms the portrait, turns into a second portrait, rebuilds itself as the technology stack and closes as a third portrait.
 - **White running stitch.** It shows progress: reading position, time on the career line, a connection, a payment.
-- **One cool lamp.** It marks what is selected. The theme button switches the house lights, in the 3D scene as well.
+- **One cool lamp.** It marks what is selected. The theme button turns the ink chapters to paper, in the 3D scene as well.
 - **Anek Latin**, a variable typeface by the Indian foundry Ek Type. Its width axis sets the hierarchy: wide for headings, narrow for data.
 
 ## Update the content
 
-| Change | File |
-| --- | --- |
-| All text, skills, experience, projects and links | `src/app/data/profile.ts` |
-| Downloadable CV | Replace `public/cv/Harshad_Sendhav_CV.pdf` (same file name) |
-| Portraits | See below |
-| Page title, description, social and search metadata | `src/index.html` |
-| Colours and type | `src/styles.scss` |
+| Change                                              | File                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| All text, skills, experience, projects and links    | `src/app/data/profile.ts`                                                                        |
+| Downloadable CV                                     | Replace `public/cv/Harshad_Sendhav_CV.pdf` (same file name)                                      |
+| Portraits                                           | See below                                                                                        |
+| Page title, description, social and search metadata | `src/index.html`                                                                                 |
+| Colours and type                                    | `src/styles.scss` (`cloth`, `ink` and `paper` at the top; a section picks one with `data-scene`) |
 
 Keep `profile.ts` and the CV consistent.
 
@@ -57,7 +59,7 @@ Every push to `main` is tested in Chrome, Firefox and WebKit and then deployed. 
 ```
 src/app/data/       content
 src/app/stage/      the 3D wall: page side (stage.ts), worker, scene (wall.ts), block positions
-src/app/core/       theme and scroll motion
+src/app/core/       theme, chapters of colour and scroll motion
 src/app/layout/     header and navigation
 src/app/sections/   one component per page section
 src/app/demos/      interactive project previews

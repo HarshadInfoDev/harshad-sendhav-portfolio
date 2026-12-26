@@ -1,155 +1,130 @@
-/** Temporary: drives real Safari (Mac, and iPhone in Apple's simulator) and prints small screenshots to the log. */
-import { spawn, execSync } from 'node:child_process';
-import { writeFileSync, readFileSync } from 'node:fs';
+/** Temporary: real Safari on Apple's iPhone simulator, driven by the page itself (no WebDriver). */
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
 
 const site = await serve(4310);
-const ios = process.argv[2] === 'ios';
-const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
-for (let i = 0; i < 60; i++) {
-  await new Promise((r) => setTimeout(r, 1000));
-  if (
-    await fetch('http://localhost:4444/status').then(
-      (r) => r.ok,
-      () => false,
-    )
-  )
-    break;
-}
-const call = async (method, path, body) => {
-  const r = await fetch(`http://localhost:4444${path}`, {
-    method,
-    headers: { 'content-type': 'application/json' },
-    ...(body && { body: JSON.stringify(body) }),
-  });
-  const j = await r.json();
-  if (j.value?.error) throw new Error(`${path}: ${j.value.error} ${j.value.message}`);
-  return j.value;
-};
-const caps = ios
-  ? {
-      browserName: 'safari',
-      platformName: 'iOS',
-      'safari:useSimulator': true,
-      'safari:deviceUDID': process.env.UDID,
-    }
-  : { browserName: 'safari' };
-const { sessionId, capabilities } = await call('POST', '/session', {
-  capabilities: { alwaysMatch: caps },
-});
-console.log('SESSION', JSON.stringify(capabilities));
-const at = (p) => `/session/${sessionId}${p}`;
-const js = (script, ...args) => call('POST', at('/execute/sync'), { script, args });
-const later = (script, ...args) => call('POST', at('/execute/async'), { script, args });
+const udid = process.env.UDID;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let n = 0;
-const emit = (file, id) => {
-  execSync(
-    `sips -Z ${ios ? 844 : 900} -s format jpeg -s formatOptions 60 ${file} --out /tmp/s.jpg`,
-    { stdio: 'ignore' },
-  );
-  const data = readFileSync('/tmp/s.jpg').toString('base64');
-  for (let i = 0; i < data.length; i += 3000) console.log(`IMG ${id} ${data.slice(i, i + 3000)}`);
-};
-/** The screen as the operating system sees it. */
-const shot = async (name) => {
-  const id = `${ios ? 'ios' : 'mac'}-${String(n++).padStart(2, '0')}-${name}`;
-  try {
-    execSync(
-      ios
-        ? `xcrun simctl io ${process.env.UDID} screenshot /tmp/o.png`
-        : 'screencapture -x /tmp/o.png',
-      { stdio: 'ignore' },
-    );
-    emit('/tmp/o.png', id);
-  } catch (e) {
-    console.log('NOSHOT', id, String(e).slice(0, 200));
+let job;
+let waiting;
+const results = new Map();
+let id = 0;
+const agent = `(()=>{const E=(e)=>fetch('/__log',{method:'POST',body:String(e)});addEventListener('error',e=>E('ERROR '+e.message+' '+(e.filename||'')));addEventListener('unhandledrejection',e=>E('REJECT '+e.reason));
+const loop=async()=>{for(;;){let j;try{j=await(await fetch('/__next',{cache:'no-store'})).json()}catch{await new Promise(r=>setTimeout(r,500));continue}
+if(!j.id)continue;let v;try{v=await(new Function('return (async()=>{'+j.code+'})()'))()}catch(e){v='THROW '+e}
+await fetch('/__done?id='+j.id,{method:'POST',body:JSON.stringify(v===undefined?null:v)})}};loop()})();`;
+const proxy = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/__next') {
+    const give = (j) => res.end(JSON.stringify(j));
+    if (job) {
+      give(job);
+      job = undefined;
+      return;
+    }
+    waiting?.({});
+    waiting = give;
+    setTimeout(() => waiting === give && ((waiting = undefined), give({})), 8000);
+    return;
   }
-};
-const driverShot = async (name) => {
-  writeFileSync('/tmp/s.png', Buffer.from(await call('GET', at('/screenshot')), 'base64'));
-  emit('/tmp/s.png', `${ios ? 'ios' : 'mac'}-driver-${name}`);
-};
-const state = () =>
-  js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
-  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,fallback:document.documentElement.dataset.fallback,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,ua:navigator.userAgent}`);
-try {
-  await call('POST', at('/timeouts'), { script: 60000, pageLoad: 60000 });
-  if (!ios) await call('POST', at('/window/rect'), { width: 1440, height: 900 });
-  // Control: does this machine's capture show plain text at all?
-  await call('POST', at('/url'), {
-    url: 'data:text/html,<body style="background:navy;color:white;font:60px sans-serif">Plain text<p style="will-change:transform">Own layer',
+  if (url.pathname.startsWith('/__')) {
+    let body = '';
+    for await (const c of req) body += c;
+    if (url.pathname === '/__log') console.log('PAGE', body);
+    else results.get(+url.searchParams.get('id'))?.(JSON.parse(body));
+    res.end();
+    return;
+  }
+  const r = await fetch('http://localhost:4310' + req.url);
+  let body = Buffer.from(await r.arrayBuffer());
+  const type = r.headers.get('content-type') ?? '';
+  if (type === 'text/html') body = body.toString().replace('<head>', `<head><script>${agent}</script>`);
+  res.writeHead(r.status, { 'content-type': type });
+  res.end(body);
+});
+await new Promise((r) => proxy.listen(4320, r));
+const base = 'http://localhost:4320/harshad-sendhav-portfolio/';
+const js = (code, limit = 60000) =>
+  new Promise((done, fail) => {
+    const n = ++id;
+    const t = setTimeout(() => fail(new Error('no answer: ' + code.slice(0, 80))), limit);
+    results.set(n, (v) => (clearTimeout(t), done(v)));
+    const j = { id: n, code };
+    if (waiting) {
+      const w = waiting;
+      waiting = undefined;
+      w(j);
+    } else job = j;
   });
-  await wait(1500);
-  await driverShot('control');
-  await shot('control');
-  // Theory: closing a throwaway page context also closes the worker's.
-  for (const close of [true, false])
-    console.log(
-      'LOSE',
-      close,
-      JSON.stringify(
-        await later(
-          `const done=arguments[arguments.length-1];const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(arguments[0])g.getExtension('WEBGL_lose_context').loseContext();
-      const w=new Worker(URL.createObjectURL(new Blob(['const g=new OffscreenCanvas(300,300).getContext("webgl2");const o=[g.isContextLost()];setTimeout(()=>o.push(g.isContextLost()),300);setTimeout(()=>{o.push(g.isContextLost(),!!g.createShader(g.VERTEX_SHADER));postMessage(o)},1500)'])));w.onmessage=e=>done(e.data);setTimeout(()=>done('timeout'),9000)`,
-          close,
-        ),
-      ),
-    );
-  await call('POST', at('/url'), { url: `${site.url}` });
-  for (const t of [250, 500, 500, 500, 700]) {
-    await wait(t);
-    await shot('entrance');
+const open = (q = '') => {
+  job = undefined;
+  execSync(`xcrun simctl openurl ${udid} "${base}${q}"`, { timeout: 90000 });
+};
+let n = 0;
+const shot = (name) => {
+  const tag = `ios-${String(n++).padStart(2, '0')}-${name}`;
+  try {
+    execSync(`xcrun simctl io ${udid} screenshot /tmp/o.png`, { stdio: 'ignore', timeout: 40000 });
+    execSync('sips -Z 844 -s format jpeg -s formatOptions 62 /tmp/o.png --out /tmp/s.jpg', { stdio: 'ignore' });
+    const data = readFileSync('/tmp/s.jpg').toString('base64');
+    for (let i = 0; i < data.length; i += 3000) console.log(`IMG ${tag} ${data.slice(i, i + 3000)}`);
+  } catch (e) {
+    console.log('NOSHOT', tag, String(e).slice(0, 160));
   }
-  await wait(6000);
+};
+const STATE = `const r=document.documentElement;const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
+return {cls:r.className,scene:r.dataset.scene,theme:r.dataset.theme,fallback:r.dataset.fallback,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:r.scrollWidth-innerWidth,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,bar:document.querySelector('meta[name=theme-color]').content,ua:navigator.userAgent}`;
+const state = async (label) => console.log('STATE', label, JSON.stringify(await js(STATE, 90000)));
+const go = async (sel, off, name) => {
+  await js(`const e=document.querySelector(${JSON.stringify(sel)});scrollTo({top:e.getBoundingClientRect().top+scrollY+${off}*innerHeight,behavior:'instant'})`);
+  await wait(3500);
+  shot(name);
+};
+let code = 0;
+try {
+  open();
+  await state('first load');
+  // A second load is warm, so the entrance can be filmed.
+  await js('setTimeout(()=>location.reload(),50)');
+  await wait(900);
+  for (let i = 0; i < 4; i++) shot('entrance');
+  await wait(5000);
+  await state('hero');
+  shot('hero');
   console.log(
-    'PROBE',
+    'SCROLL',
     JSON.stringify(
-      await later(`const done=arguments[arguments.length-1];const o={};
-    for(const f of [true,false]){const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:f});o['page caveat='+f]=!!g}
-    const w=new Worker(URL.createObjectURL(new Blob(['const o={};for(const f of [undefined,true,false]){try{const c=new OffscreenCanvas(8,8);const g=c.getContext("webgl2",f===undefined?{}:{failIfMajorPerformanceCaveat:f});o["worker caveat="+f]=!!g}catch(e){o["worker caveat="+f]=String(e)}}try{const g=new OffscreenCanvas(8,8).getContext("webgl");o.webgl1=!!g}catch(e){o.webgl1=String(e)}o.raf=typeof requestAnimationFrame;postMessage(o)'])));
-    w.onmessage=e=>done({...o,...e.data});w.onerror=e=>done({...o,err:e.message});setTimeout(()=>done({...o,timeout:true}),8000)`),
+      await js(`return new Promise(done=>{const f=[];let last=performance.now(),y=0;const end=document.querySelector('#skills').getBoundingClientRect().top+scrollY;
+      const step=(now)=>{f.push(now-last);last=now;y+=innerHeight/45;scrollTo({top:y,behavior:'instant'});if(y<end)requestAnimationFrame(step);else{f.sort((a,b)=>a-b);done({frames:f.length,mean:f.reduce((a,b)=>a+b)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1)})}};requestAnimationFrame(step)})`, 180000),
     ),
   );
-  console.log('STATE', JSON.stringify(await state()));
-  await shot('hero');
-  await driverShot('hero');
-  // Real scrolling, with the page's own frame rate and the errors it meets.
-  const ride =
-    await later(`const done=arguments[arguments.length-1];const f=[];let last=performance.now(),y=0;
-    const end=document.querySelector('#skills').getBoundingClientRect().top+scrollY;
-    const step=(now)=>{f.push(now-last);last=now;y+=innerHeight/45;scrollTo({top:y,behavior:'instant'});if(y<end)requestAnimationFrame(step);else{f.sort((a,b)=>a-b);done({frames:f.length,mean:f.reduce((a,b)=>a+b)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1)})}};requestAnimationFrame(step);`);
-  console.log('SCROLL', JSON.stringify(ride));
-  const go = async (sel, off, name) => {
-    await js(
-      `const e=document.querySelector(arguments[0]);scrollTo({top:e.getBoundingClientRect().top+scrollY+arguments[1]*innerHeight,behavior:'instant'})`,
-      sel,
-      off,
-    );
-    await wait(ios ? 3500 : 1600);
-    await shot(name);
-  };
-  await go('#about', ios ? -0.45 : -0.5, 'hero-to-about');
+  await go('#about', -0.45, 'hero-to-about');
   await go('#about', 0, 'about');
-  await go('#stack', ios ? -0.5 : -0.4, 'about-to-stack');
-  await go('[data-layer]:nth-child(2)', ios ? -0.5 : 0, 'stack');
+  await go('[data-layer]:nth-child(2)', -0.5, 'stack');
   await go('app-loom', -0.12, 'skills');
   await go('#experience', 0.1, 'experience');
-  await go('article:has(app-demo-allocate)', -0.08, 'project-ar');
-  await go('article:has(app-demo-clauses)', -0.08, 'project-tax');
-  await go('article:has(app-demo-game)', -0.08, 'project-game');
-  await go('#contact', ios ? 0.5 : 0, 'contact');
-  await js('scrollTo({top:0,behavior:"instant"})');
+  await go('#projects article', -0.08, 'project-1');
+  await go('#projects article:has(app-demo-game), #projects', -0.08, 'project');
+  await go('#contact', 0.5, 'contact');
+  await state('contact');
+  await js(`scrollTo({top:0,behavior:'instant'})`);
   await wait(1500);
-  await js('document.querySelector(".theme").click()');
-  await wait(300);
-  await shot('lamp');
-  await wait(1700);
-  await shot('light');
-  console.log('STATE', JSON.stringify(await state()));
-} finally {
-  await call('DELETE', at('')).catch(() => {});
-  driver.kill();
-  site.close();
+  await js(`document.querySelector('.theme').click()`);
+  await wait(2500);
+  shot('light');
+  await state('light');
+  open('?stage=off');
+  await wait(5000);
+  await state('fallback');
+  shot('fallback');
+  await go('[data-layer]:nth-child(2)', -0.5, 'fallback-stack');
+} catch (e) {
+  console.log('FAILED', e);
+  shot('failure');
+  code = 1;
 }
-process.exit(0);
+proxy.close();
+site.close();
+process.exit(code);

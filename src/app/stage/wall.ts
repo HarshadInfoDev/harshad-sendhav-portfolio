@@ -41,13 +41,13 @@ import {
   relief,
   slabs,
 } from './formations';
-import { Rect, StageFrame, StageInit } from './protocol';
+import { Look, Rect, StageFrame, StageInit } from './protocol';
 
 /** The visible height of the viewport in world units at the depth of the wall. */
 const VIEW = 100;
 const FOV = 26;
 const PAPER = new Color('#fbf5f2');
-const MADDER = new Color('#8e1626');
+const INK = new Color('#121a33');
 const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -124,7 +124,9 @@ export class Wall {
   private readonly wave = { x: 0, y: 0, born: -1 };
   private readonly pointer = { x: 0, y: 0, on: 0, tx: 0, ty: 0, ton: 0 };
   private light: number;
-  private lightTarget: number;
+  private look: Look;
+  private readonly blockColour = new Color();
+  private readonly glowColour = new Color();
   private slow = 0;
   private drawn = 0;
   private last = 0;
@@ -143,7 +145,8 @@ export class Wall {
     this.grid = init.lite ? LITE : FULL;
     this.count = this.grid.cols * this.grid.rows;
     this.still = init.still;
-    this.light = this.lightTarget = init.light ? 1 : 0;
+    this.look = init.look;
+    this.light = init.look.lit;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.setClearColor(0x000000, 0);
@@ -183,7 +186,7 @@ export class Wall {
       emissiveIntensity: 0.35,
     });
     this.invoice = new Mesh(new BoxGeometry(15, 0.7, 20), paper);
-    const printed = new MeshBasicMaterial({ color: '#8e1626' });
+    const printed = new MeshBasicMaterial({ color: '#121a33' });
     for (const [w, d, px, pz] of [
       [5, 2, -4, -7.4],
       [11, 0.7, 0, -3.4],
@@ -214,6 +217,9 @@ export class Wall {
     this.uniforms.uA.value = this.uniforms.uB.value = this.uniforms.uC.value = first;
     this.uniforms.uCell.value = [1 / this.grid.cols, 1 / this.grid.rows];
     this.build();
+    this.dress(this.look);
+    (this.mesh.material as MeshStandardMaterial).color.copy(this.blockColour);
+    this.uniforms.uSignal.value.copy(this.glowColour);
     this.studio();
     this.resize(this.init.width, this.init.height, this.init.dpr);
     await this.renderer.compileAsync(this.scene, this.camera);
@@ -255,7 +261,7 @@ export class Wall {
     this.fx.setUsage(DynamicDrawUsage);
     geometry.setAttribute('aFx', this.fx as unknown as BufferAttribute);
 
-    const material = new MeshStandardMaterial({ color: '#a01c30', roughness: 0.34, metalness: 0 });
+    const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.34, metalness: 0 });
     material.envMapIntensity = 0.75;
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
@@ -286,7 +292,7 @@ export class Wall {
           vec4 photo = vFx.z < 0.5 ? texture2D(uA, vCap) : vFx.z < 1.5 ? texture2D(uB, vCap) : texture2D(uC, vCap);
           gPhoto = vFx.x * vFace * smoothstep(0.35, 0.75, photo.a);
           diffuseColor.rgb = mix(diffuseColor.rgb * vShade, photo.rgb * 0.5, gPhoto);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uSignal, vFx.y * 0.85);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSignal, vFx.y * 0.98);`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -315,7 +321,7 @@ export class Wall {
   /** Soft boxes for the lacquer to reflect: one large cool lamp, one strip, a red room. */
   private studio(): void {
     const room = new Scene();
-    room.background = new Color('#2a060d');
+    room.background = new Color('#1a1420');
     const box = (
       color: string,
       power: number,
@@ -376,14 +382,19 @@ export class Wall {
     this.pointer.ty = y;
     this.pointer.ton = on ? 1 : 0;
   }
-  theme(light: boolean): void {
-    this.lightTarget = light ? 1 : 0;
+  /** Takes on the colours of a chapter. draw() fades to them. */
+  dress(look: Look): void {
+    this.look = look;
+    this.blockColour.set(look.block);
+    this.glowColour.set(look.glow);
   }
 
   /** Draws once and returns whether anything is still moving. */
   draw(now: number): boolean {
     const f = this.target;
     if (!f?.visible) {
+      // The canvas is see-through: leave nothing behind on the pages without a figure.
+      this.renderer.clear();
       this.last = now;
       return false;
     }
@@ -399,7 +410,13 @@ export class Wall {
     p.x = mix(p.x, p.tx, ease * 0.7);
     p.y = mix(p.y, p.ty, ease * 0.7);
     p.on = mix(p.on, p.ton, ease * 0.5);
-    this.light = mix(this.light, this.lightTarget, this.still ? 1 : 1 - Math.exp(-dt * 5));
+    const fade = this.still ? 1 : 1 - Math.exp(-dt * 5);
+    this.light = mix(this.light, this.look.lit, fade);
+    const blocks = (this.mesh.material as MeshStandardMaterial).color;
+    const changing =
+      Math.abs(blocks.r - this.blockColour.r) + Math.abs(blocks.g - this.blockColour.g) > 0.004;
+    blocks.lerp(this.blockColour, fade);
+    this.uniforms.uSignal.value.lerp(this.glowColour, fade);
     const intro = this.still ? 1 : this.arrival(now - this.born);
     if (this.wave.born === 0) this.wave.born = now;
     const age = this.wave.born > 0 ? (now - this.wave.born) / 1500 : 1;
@@ -421,7 +438,8 @@ export class Wall {
       Math.abs(this.spin - f.spin) > 0.001 ||
       Math.abs(p.x - p.tx) + Math.abs(p.y - p.ty) > 0.5 ||
       Math.abs(p.on - p.ton) > 0.004 ||
-      Math.abs(this.light - this.lightTarget) > 0.004
+      changing ||
+      Math.abs(this.light - this.look.lit) > 0.004
     );
   }
 
@@ -434,7 +452,7 @@ export class Wall {
 
   private lights(): void {
     const l = this.light;
-    (this.thread.material as MeshBasicMaterial).color.copy(PAPER).lerp(MADDER, l);
+    (this.thread.material as MeshBasicMaterial).color.copy(PAPER).lerp(INK, l);
     this.key.intensity = mix(3.3, 2.7, l);
     this.rim.intensity = mix(3.6, 1.2, l);
     this.fill.intensity = mix(0.35, 1.5, l);

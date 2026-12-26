@@ -30,7 +30,7 @@ function months(date: string): number {
   selector: 'app-experience',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="solid section">
+    <div class="solid section" data-scene="page">
       <div class="wrap grid">
         <p class="clock" data-clock aria-hidden="true">
           <span class="month">Today</span><span class="year">Now</span>

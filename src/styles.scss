@@ -1,73 +1,140 @@
 /*
- * Red Ledger: the design system for this site.
- * Material: madder-lacquered blocks. Line work: white running stitch. Light: one cool studio lamp.
- * Dark is the stage with the house lights down; light is the same stage with them up.
+ * Red Ledger: the design system for this site, bound like the account books it is named after.
+ * Three palettes: red cloth, blue-black ink, white paper. The page moves through them in chapters
+ * (data-scene): the cloth cover, a night of ink, the paper pages, and the cloth again to close.
+ * Material: lacquered blocks. Line work: white running stitch. Light: one lamp, which marks what is
+ * selected. The light theme turns the ink chapters to paper.
  * Fonts are declared in index.html so their paths follow <base href>.
  */
-:root {
+@mixin cloth {
   color-scheme: dark;
-  --stage: #430b15; /* page */
-  --stage-2: #37070f; /* recessed areas */
-  --stage-3: #571420; /* raised areas */
-  --pool: #7d1a2b; /* the lamp's pool on the backdrop */
-  --ink: #fbf5f2; /* headings, main controls */
-  --ink-2: #e2c3c1; /* body text */
-  --line: #7f3a45; /* hairlines and stitches at rest */
-  --lacquer: #a01c30; /* block faces */
-  --lacquer-2: #6d1020; /* block sides */
-  --light: #b4dcec; /* cool lamp: selection, links, focus */
-  --on-light: #1c2a31;
-  --mark: #b4dcec; /* the chosen thread, always unlike lacquer */
-  --btn: #fbf5f2;
-  --btn-ink: #430b15;
-  --btn-side: #a01c30;
-  --ok: #b4dcec;
+  --stage: #b3231a; /* page */
+  --stage-2: #951a13; /* recessed areas */
+  --stage-3: #c62f22; /* raised areas */
+  --pool: #d03523; /* the lamp's pool on the backdrop */
+  --ink: #fffaf6; /* headings, main controls */
+  --ink-2: #fff3ee; /* body text */
+  --line: #dd7466; /* hairlines and stitches at rest */
+  --thread: #dd7466; /* threads of the loom */
+  --lacquer: #7f130e; /* block faces */
+  --lacquer-2: #560a08; /* block sides */
+  --light: #ffffff; /* the lamp: selection, links, focus */
+  --on-light: #6d100b;
+  --mark: #ffffff; /* the chosen thread, always unlike lacquer */
+  --btn: #fffaf6;
+  --btn-ink: #8e1811;
+  --btn-side: #141b33;
+  --ok: #ffffff;
+  --warn: #ffd9b8;
+  --shadow: rgb(50 4 0 / 0.5);
+  /* For the 3D scene and the browser's own bars. */
+  --bar: #b3231a;
+  --block: #6f0f0b;
+  --glow: #ffd9b8;
+  --lit: 0;
+}
+@mixin ink {
+  color-scheme: dark;
+  --stage: #0f1630;
+  --stage-2: #0a0f22;
+  --stage-3: #1c264a;
+  --pool: #263468;
+  --ink: #f7f6f3;
+  --ink-2: #c5cce0;
+  --line: #414e7a;
+  --thread: #5b6997;
+  --lacquer: #cb2f1f;
+  --lacquer-2: #851b13;
+  --light: #a9dbf0;
+  --on-light: #121a33;
+  --mark: #a9dbf0;
+  --btn: #f7f6f3;
+  --btn-ink: #121a33;
+  --btn-side: #cb2f1f;
+  --ok: #a9dbf0;
   --warn: #ffc9a3;
-  --shadow: rgb(20 0 5 / 0.55);
+  --shadow: rgb(3 6 18 / 0.6);
+  --bar: #0f1630;
+  --block: #bd2a1c;
+  --glow: #a9dbf0;
+  --lit: 0;
+}
+@mixin paper {
+  color-scheme: light;
+  --stage: #e9ecef;
+  --stage-2: #dce1e6;
+  --stage-3: #f6f8f9;
+  --pool: #ffffff;
+  --ink: #121a33;
+  --ink-2: #414b69;
+  --line: #b4bcc9;
+  --thread: #7f8aa6;
+  --lacquer: #cb2f1f;
+  --lacquer-2: #851b13;
+  --light: #b3231a;
+  --on-light: #ffffff;
+  --mark: #1f3c9c;
+  --btn: #121a33;
+  --btn-ink: #ffffff;
+  --btn-side: #cb2f1f;
+  --ok: #1f3c9c;
+  --warn: #8a3a00;
+  --shadow: rgb(18 26 51 / 0.28);
+  --bar: #e9ecef;
+  --block: #b8261a;
+  --glow: #0b45d8;
+  --lit: 1;
+}
 
+/*
+ * With motion, <html> carries the chapter under the middle of the screen and the whole page fades to
+ * it (core/scenes.ts adds .scenes). Without, every section simply wears its own palette.
+ */
+:root {
   --gutter: clamp(1.125rem, 4.4vw, 4.5rem);
   --ease: cubic-bezier(0.2, 0.75, 0.15, 1);
   --head: 4.5rem;
 }
-:root[data-theme='light'] {
-  color-scheme: light;
-  --stage: #dfe5e8;
-  --stage-2: #d2dade;
-  --stage-3: #edf1f2;
-  --pool: #f7fafa;
-  --ink: #2e060d;
-  --ink-2: #5a3339;
-  --line: #a9b3b8;
-  --lacquer: #a01c30;
-  --lacquer-2: #6d1020;
-  --light: #8e1626;
-  --on-light: #ffffff;
-  --mark: #1b6178;
-  --btn: #8e1626;
-  --btn-ink: #ffffff;
-  --btn-side: #4d0812;
-  --ok: #17566b;
-  --warn: #8a3a00;
-  --shadow: rgb(46 20 26 / 0.28);
+:root,
+:root[data-scene='cover'],
+:root[data-scene='close'],
+:root:not(.scenes) [data-scene='close'] {
+  @include cloth;
+}
+:root[data-scene='night'],
+:root:not(.scenes) [data-scene='night'] {
+  @include ink;
+}
+:root[data-scene='page'],
+:root:not(.scenes) [data-scene='page'],
+:root[data-theme='light']:not([data-scene='close']),
+:root[data-theme='light']:not(.scenes) [data-scene='night'] {
+  @include paper;
+}
+main [data-scene] {
+  color: var(--ink-2);
+}
+:root:not(.scenes) main [data-scene] {
+  background: var(--stage);
 }
 
-/* Registered colours can fade: when the lamp switches, the page dims and brightens with the 3D. */
+/* Registered colours can fade: between chapters and between themes, together with the 3D. */
 @each $name in stage, stage-2, stage-3, pool, ink, ink-2, line {
   @property --#{$name} {
     syntax: '<color>';
     inherits: true;
-    initial-value: #430b15;
+    initial-value: #b3231a;
   }
 }
 :root {
   transition:
-    --stage 0.6s ease-out,
-    --stage-2 0.6s ease-out,
-    --stage-3 0.6s ease-out,
-    --pool 0.6s ease-out,
+    --stage 0.7s ease-out,
+    --stage-2 0.7s ease-out,
+    --stage-3 0.7s ease-out,
+    --pool 0.7s ease-out,
     /* Ink flips halfway, so text never passes through the colour behind it. */ --ink 0s 0.2s,
     --ink-2 0s 0.2s,
-    --line 0.6s ease-out;
+    --line 0.7s ease-out;
 }
 
 *,
@@ -329,22 +396,20 @@ body::before {
       transparent
     );
 }
-.solid {
-  background: var(--stage);
-}
 
 /* Paper is white: plain text, no stage, and every folded section open. */
 @media print {
-  :root,
-  :root[data-theme] {
+  /* Repeated to outrank every chapter and theme. */
+  :root:root:root:root,
+  :root:root:root:root [data-scene] {
     color-scheme: light;
     --stage: #fff;
     --stage-2: #fff;
     --stage-3: #fff;
-    --ink: #2e060d;
-    --ink-2: #4a3a3d;
-    --line: #c9b9bb;
-    --light: #8e1626;
+    --ink: #121a33;
+    --ink-2: #353d57;
+    --line: #b4bcc9;
+    --light: #b3231a;
   }
   body {
     font-size: 10.5pt;

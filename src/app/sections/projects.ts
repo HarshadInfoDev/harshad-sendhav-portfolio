@@ -28,9 +28,11 @@ import { VisitDemo } from '../demos/visit';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="projects" class="section solid" aria-labelledby="proj-h">
+    <section id="projects" data-scene="night" class="section solid" aria-labelledby="proj-h">
       <div class="wrap">
-        <h2 id="proj-h"><span class="ln">Projects you</span> <span class="ln">can press</span></h2>
+        <h2 id="proj-h">
+          <span class="ln">Projects you</span>&ngsp;<span class="ln">can press</span>
+        </h2>
 
         <div class="group">
           <h3>At work</h3>

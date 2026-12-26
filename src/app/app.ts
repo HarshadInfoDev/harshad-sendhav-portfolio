@@ -5,6 +5,7 @@ import {
   afterNextRender,
   inject,
 } from '@angular/core';
+import { startScenes } from './core/scenes';
 import { Header } from './layout/header';
 import { About } from './sections/about';
 import { Approach } from './sections/approach';
@@ -91,11 +92,15 @@ export class App {
     afterNextRender(() => {
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (calm) return;
+      const leave = startScenes();
       let stop: (() => void) | undefined;
       const load = () => import('./core/motion').then((m) => (stop = m.startMotion()));
       if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
       else setTimeout(load, 600);
-      destroy.onDestroy(() => stop?.());
+      destroy.onDestroy(() => {
+        leave();
+        stop?.();
+      });
     });
   }
 }

@@ -6,11 +6,12 @@ import { TRACE } from '../data/profile';
   selector: 'app-stack',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="stack" aria-labelledby="stack-h">
+    <section id="stack" data-scene="night" aria-labelledby="stack-h">
       <div class="wrap">
         <h2 id="stack-h">
-          <span class="ln">Follow one invoice</span>
-          <span class="ln">through the stack I build</span>
+          <span class="ln">Follow one invoice</span>&ngsp;<span class="ln"
+            >through the stack I build</span
+          >
         </h2>
         <div class="grid">
           <div class="figure">
@@ -41,15 +42,6 @@ import { TRACE } from '../data/profile';
     section {
       position: relative;
       padding-top: clamp(4rem, 10vw, 9rem);
-    }
-    /* The lamp's pool dims into the next section instead of ending at an edge. */
-    section::after {
-      content: '';
-      position: absolute;
-      inset: auto 0 0;
-      height: 60svh;
-      background: linear-gradient(transparent, var(--stage));
-      pointer-events: none;
     }
     h2 {
       position: relative;

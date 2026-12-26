@@ -5,7 +5,7 @@ import { ABOUT, FACTS } from '../data/profile';
   selector: 'app-about',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="about" aria-labelledby="about-h">
+    <section id="about" data-scene="night" aria-labelledby="about-h">
       <div class="wrap grid">
         <div class="figure">
           <div class="slot" data-slot="about">

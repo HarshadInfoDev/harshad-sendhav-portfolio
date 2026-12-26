@@ -8,10 +8,10 @@ import { Loom } from './loom';
   imports: [Icon, Loom],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="skills" class="section solid" aria-labelledby="skills-h">
+    <section id="skills" data-scene="page" class="section solid" aria-labelledby="skills-h">
       <div class="wrap">
         <h2 id="skills-h">
-          <span class="ln">Skills, woven</span> <span class="ln">through real work</span>
+          <span class="ln">Skills, woven</span>&ngsp;<span class="ln">through real work</span>
         </h2>
         <p class="lede intro">
           Each knot is a technology I used in that project. Pick a technology or a project to follow

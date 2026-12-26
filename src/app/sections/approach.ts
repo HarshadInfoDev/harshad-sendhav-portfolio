@@ -5,7 +5,7 @@ import { APPROACH } from '../data/profile';
   selector: 'app-approach',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="approach" class="section solid" aria-labelledby="app-h">
+    <section id="approach" data-scene="page" class="section solid" aria-labelledby="app-h">
       <div class="wrap">
         <h2 id="app-h"><span class="ln">How I engineer</span></h2>
         <dl>

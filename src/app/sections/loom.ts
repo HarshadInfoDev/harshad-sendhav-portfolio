@@ -310,7 +310,7 @@ export class Loom {
       const resize = new ResizeObserver(() => this.measure());
       resize.observe(this.frame().nativeElement);
       const theme = new MutationObserver(() => this.wake());
-      theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      theme.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-scene'] });
       document.fonts?.ready.then(() => this.measure());
       destroy.onDestroy(() => {
         resize.disconnect();
@@ -400,8 +400,8 @@ export class Loom {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dpr = Math.min(devicePixelRatio, 2);
-    const css = getComputedStyle(document.documentElement);
-    const line = css.getPropertyValue('--line');
+    const css = getComputedStyle(canvas);
+    const line = css.getPropertyValue('--thread');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.lineCap = 'round';
