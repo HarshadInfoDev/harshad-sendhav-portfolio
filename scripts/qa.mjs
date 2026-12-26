@@ -323,6 +323,23 @@ check(
   !(await page.isVisible('#site-nav')) && page.url().endsWith('#projects'),
 );
 
+// Shared links: straight to a section, and with a tracking query that must not reload the page.
+page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const topOf = (id) =>
+  page.evaluate((i) => Math.abs(document.getElementById(i).getBoundingClientRect().top), id);
+await page.goto(`${url}?utm_source=qa#projects`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+check('a shared section link lands on its section', (await topOf('projects')) < 120);
+await page.goto(`${url}?utm_source=other`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+await page.evaluate(() => (window.same = true));
+await page.click('#site-nav a[href="#contact"]');
+await page.waitForTimeout(2500);
+check(
+  'menu links work on a tagged link without reloading',
+  (await page.evaluate(() => window.same === true)) && (await topOf('contact')) < 200,
+);
+
 // The live 3D scene. Engines that cannot draw it must fall back to the posters.
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const stageErrors = [];
