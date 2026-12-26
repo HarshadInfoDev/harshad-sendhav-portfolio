@@ -224,12 +224,16 @@ export class Stage {
     const base = { type: 'frame', scene: 'story', step: 0, spin: 0, closing: 1 } as const;
 
     if (contact[1] - contact[3] * 0.62 < vh) {
+      // On tall screens the page ends before the slot reaches the middle: finish by then.
+      const left = this.doc.documentElement.scrollHeight - innerHeight - scrollY;
+      const [x, cy, w, h] = contact;
+      const end = Math.max(0.2, arrive([x, cy - Math.max(0, left), w, h]));
       return {
         ...base,
         scene: 'closing',
         t: 0,
         rect: contact,
-        closing: clamp(arrive(contact) * 1.15),
+        closing: clamp((arrive(contact) / end) * 1.15),
         visible: seen(contact),
       };
     }
