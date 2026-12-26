@@ -134,8 +134,15 @@
           !(navigator.deviceMemory <= 2) &&
           window.OffscreenCanvas &&
           HTMLCanvasElement.prototype.transferControlToOffscreen
-        )
+        ) {
           root.classList.add('js3d');
+          // On a slow connection the still portrait stands in until the live one is ready.
+          if (!mode)
+            setTimeout(function () {
+              var c = root.classList;
+              if (c.contains('js3d') && !c.contains('stage-live')) c.add('late3d');
+            }, 2200);
+        }
       })();
     </script>
     <script type="application/ld+json">

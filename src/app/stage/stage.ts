@@ -71,10 +71,7 @@ export class Stage {
     const root = this.doc.documentElement;
     const canvas = this.canvas().nativeElement;
     const mode = new URLSearchParams(location.search).get('stage');
-    // On a slow connection the still portrait stands in until the live one is ready.
-    const late = setTimeout(() => root.classList.add('late3d'), 1800);
     const stop = () => {
-      clearTimeout(late);
       root.classList.remove('js3d', 'stage-live', 'late3d');
       this.worker?.terminate();
       this.worker = undefined;
@@ -95,7 +92,7 @@ export class Stage {
     this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
       switch (data.type) {
         case 'ready':
-          clearTimeout(late);
+          // The still portrait may already be standing in (index.html): then there is no entrance.
           send({ type: 'enter', entrance: !root.classList.contains('late3d') });
           break;
         case 'drawn':
@@ -106,7 +103,7 @@ export class Stage {
           }
           break;
         case 'settled':
-          root.dataset['stage'] = 'settled';
+          if (mode) root.dataset['stage'] = 'settled';
           if (mode === 'stats') {
             const { frames, mean, worst } = data.times;
             console.info(
@@ -135,10 +132,14 @@ export class Stage {
     );
 
     let queued = false;
+    let shown = true;
     const update = () => {
       queued = false;
-      delete root.dataset['stage'];
-      send(this.frame(canvas.clientHeight));
+      if (mode) delete root.dataset['stage'];
+      const frame = this.frame(canvas.clientHeight);
+      // Nothing to draw and nothing was drawn: leave the worker asleep.
+      if (frame.visible || shown || mode) send(frame);
+      shown = frame.visible;
     };
     const queue = () => {
       if (queued) return;
