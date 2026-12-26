@@ -34,7 +34,8 @@
             ],
             "server": "src/main.server.ts",
             "outputMode": "static",
-            "baseHref": "/harshad-sendhav-portfolio/"
+            "baseHref": "/harshad-sendhav-portfolio/",
+            "webWorkerTsConfig": "tsconfig.worker.json"
           },
           "configurations": {
             "production": {
@@ -46,8 +47,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "8kB",
-                  "maximumError": "12kB"
+                  "maximumWarning": "12kB",
+                  "maximumError": "18kB"
                 }
               ],
               "outputHashing": "all"

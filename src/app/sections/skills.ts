@@ -1,58 +1,80 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { SKILLS } from '../data/profile';
 import { Icon } from '../ui/icon';
-import { Tags } from '../ui/tags';
+import { Loom } from './loom';
 
 @Component({
   selector: 'app-skills',
-  imports: [Icon, Tags],
+  imports: [Icon, Loom],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section id="skills" class="section tint" aria-labelledby="skills-h">
+    <section id="skills" data-scene="page" class="section solid" aria-labelledby="skills-h">
       <div class="wrap">
-        <h2 id="skills-h">Technical skills</h2>
-        <div class="cards">
+        <h2 id="skills-h">
+          <span class="ln">Skills, woven</span>&ngsp;<span class="ln">through real work</span>
+        </h2>
+        <p class="lede intro">
+          Each knot is a technology I used in that project. Pick a technology or a project to follow
+          its thread.
+        </p>
+        <app-loom />
+        <h3 class="all">The full list</h3>
+        <dl>
           @for (group of skills; track group.title) {
-            <article>
-              <app-icon [name]="group.icon" />
-              <h3>{{ group.title }}</h3>
-              <p>{{ group.note }}</p>
-              <app-tags [items]="group.items" [label]="group.title" />
-            </article>
+            <div>
+              <dt><app-icon [name]="group.icon" />{{ group.title }}</dt>
+              <dd>
+                <p class="items">{{ group.items.join(', ') }}</p>
+                <p>{{ group.note }}</p>
+              </dd>
+            </div>
           }
-        </div>
+        </dl>
       </div>
     </section>
   `,
   styles: `
-    .cards {
+    h2 {
+      max-width: 9em;
+    }
+    .intro {
+      max-width: 34rem;
+      margin-block: 1.75rem 2.5rem;
+    }
+    .all {
+      margin-top: clamp(4rem, 8vw, 7rem);
+    }
+    dl {
+      margin-top: 1.5rem;
+    }
+    dl > div {
       display: grid;
-      gap: 1rem;
-      margin-top: 2.5rem;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 0.5rem 2rem;
+      padding-block: 1.375rem;
+      border-top: 1px solid var(--line);
     }
-    article {
+    dt {
       display: flex;
-      flex-direction: column;
-      padding: 1.5rem;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 0.75rem;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 650;
+      font-size: 1.25rem;
+      color: var(--ink);
     }
-    article > app-icon {
-      width: 1.75rem;
-      height: 1.75rem;
-      color: var(--accent);
+    dt app-icon {
+      font-size: 1.375rem;
+      color: var(--light);
     }
-    h3 {
-      margin-top: 1rem;
+    .items {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      color: var(--ink);
+      text-wrap: pretty;
     }
-    p {
-      margin: 0.375rem 0 1.25rem;
-      font-size: 1rem;
-    }
-    app-tags {
-      margin-top: auto;
+    @media (min-width: 60rem) {
+      dl > div {
+        grid-template-columns: 20rem 1fr;
+      }
     }
   `,
 })

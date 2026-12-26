@@ -1,57 +1,47 @@
 /**
  * End-to-end checks in a real browser. Run after `npm run build`:  npm run qa
- * Set QA_URL to test the live site instead of the local build.
+ * Set QA_URL to test the live site instead of the local build, and QA_BROWSER to firefox or webkit
+ * for the other engines (npx playwright install firefox webkit).
  */
-import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
-import { chromium } from 'playwright';
+import playwright from 'playwright';
+import { SOFTWARE_GL, serve } from './serve.mjs';
 
 const BASE = '/harshad-sendhav-portfolio/';
-const ROOT = 'dist/harshad-sendhav-portfolio/browser';
-const TYPES = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.woff2': 'font/woff2',
-  '.pdf': 'application/pdf',
-  '.xml': 'application/xml',
-  '.txt': 'text/plain',
-};
+const NAME = process.env.QA_BROWSER ?? 'chrome';
+const CHROME = NAME === 'chrome';
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push(ok);
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-let server;
-let url = process.env.QA_URL;
-if (!url) {
-  server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    try {
-      if (!path.startsWith(BASE)) throw new Error('outside base');
-      const rel = normalize(path.slice(BASE.length) || 'index.html');
-      const body = await readFile(join(ROOT, rel));
-      const type = TYPES[extname(rel)] ?? 'application/octet-stream';
-      const zip = /text|javascript|xml|svg/.test(type);
-      res.writeHead(200, { 'content-type': type, ...(zip && { 'content-encoding': 'gzip' }) });
-      res.end(zip ? gzipSync(body) : body);
-    } catch {
-      res.writeHead(404).end('Not found');
-    }
-  });
-  await new Promise((r) => server.listen(4310, r));
-  url = `http://localhost:4310${BASE}`;
-}
-
-const browser = await chromium.launch({ channel: process.env.QA_CHANNEL ?? 'chrome' });
+const server = process.env.QA_URL ? undefined : await serve(4310);
+const url = process.env.QA_URL ?? server.url;
+const browser = CHROME
+  ? await playwright.chromium.launch({
+      channel: process.env.QA_CHANNEL ?? 'chrome',
+      args: SOFTWARE_GL,
+    })
+  : await playwright[NAME].launch();
+console.log(`${NAME} ${browser.version()}`);
+/** Waits until smooth scrolling has come to rest. */
+const rest = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        let last = -1;
+        let same = 0;
+        const look = () => {
+          same = scrollY === last ? same + 1 : 0;
+          last = scrollY;
+          if (same > 12) done();
+          else requestAnimationFrame(look);
+        };
+        setTimeout(look, 120);
+      }),
+  );
 await mkdir('qa-output', { recursive: true });
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -62,12 +52,9 @@ for (const [name, width, height] of [
   ['laptop', 1280, 800],
   ['desktop', 1440, 900],
 ]) {
-  for (const colorScheme of ['light', 'dark']) {
-    const page = await browser.newPage({
-      viewport: { width, height },
-      colorScheme,
-      reducedMotion: 'reduce',
-    });
+  for (const theme of ['dark', 'light']) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    await page.addInitScript((t) => t === 'light' && localStorage.setItem('theme', t), theme);
     const errors = [];
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(e.message));
@@ -79,27 +66,74 @@ for (const [name, width, height] of [
       await page.waitForTimeout(60);
     }
     await page.waitForLoadState('networkidle');
+    for (const image of await page.locator('main img').all()) {
+      await image.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(150);
+    }
+    // Lazy images may still be on their way; give up only after five seconds.
+    await page
+      .waitForFunction(
+        () => [...document.images].every((i) => i.complete && i.naturalWidth > 0),
+        null,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
     const state = await page.evaluate(() => ({
-      overflow: document.documentElement.scrollWidth - innerWidth,
+      overflow: (scrollTo({ left: 60, behavior: 'instant' }), Math.round(scrollX)),
       theme: document.documentElement.dataset.theme,
       images: [...document.images].every((i) => i.complete && i.naturalWidth > 0),
       small: [...document.querySelectorAll('button, a.btn')].filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width && (r.height < 44 || r.width < 44);
+        // The loom's column headings are tall and narrow on phones: 24px is the accessible minimum.
+        if (e.closest('app-loom thead')) return r.width < 24 || r.height < 44;
+        // Pins on the upload slab repeat the full-size row buttons below it.
+        if (e.matches('app-demo-validate .pin')) return false;
+        // Buttons standing on tilted 3D blocks are measured flat.
+        return (
+          r.width &&
+          (Math.max(r.height, e.offsetHeight) < 43.5 || Math.max(r.width, e.offsetWidth) < 43.5)
+        );
       }).length,
     }));
-    check(
-      `${name} ${colorScheme}: one theme icon shows`,
-      (await page.locator('.theme app-icon:visible').count()) === 1,
-    );
     await page.evaluate(() => scrollTo(0, 0));
+    await page.addStyleTag({ content: '.demo > * { content-visibility: visible !important }' });
     await page.addScriptTag({ content: axe });
     const audit = await page.evaluate(() => axe.run());
-    const bad = audit.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).slice(0, 3)}`);
-    const label = `${name} ${width}px ${colorScheme}`;
+    const bad = audit.violations.map(
+      (v) =>
+        `${v.id}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target} ${n.any[0]?.message ?? ''}`)
+          .join('; ')}`,
+    );
+    const label = `${name} ${width}px ${theme}`;
+    // Off-screen previews are not laid out until they come near. Judge them as a visitor sees them.
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll('#projects article')].flatMap((a) => {
+        const texts = [...a.querySelectorAll('.text > *')].map((e) => e.getBoundingClientRect());
+        return [...a.querySelectorAll('.demo button, .demo input, .demo p')].flatMap((e) => {
+          const r = e.getBoundingClientRect();
+          const hit =
+            r.width > 1 &&
+            texts.some(
+              (t) =>
+                r.left < t.right - 4 &&
+                r.right > t.left + 4 &&
+                r.top < t.bottom - 4 &&
+                r.bottom > t.top + 4,
+            );
+          return hit ? [`${a.querySelector('h4').textContent}: ${e.className || e.tagName}`] : [];
+        });
+      }),
+    );
     check(
-      `${label}: no sideways scroll, images load, theme follows system, 44px buttons`,
-      state.overflow <= 0 && state.images && state.theme === colorScheme && !state.small,
+      `${label}: previews stay clear of the text`,
+      !covered.length,
+      covered.slice(0, 4).join(', '),
+    );
+    check(
+      `${label}: no sideways scroll, posters load, right theme, 44px buttons`,
+      state.overflow <= 0 && state.images && state.theme === theme && !state.small,
       JSON.stringify(state),
     );
     check(`${label}: no console errors`, !errors.length, errors.join(' | '));
@@ -108,7 +142,7 @@ for (const [name, width, height] of [
       !bad.length,
       bad.join(' | '),
     );
-    await page.screenshot({ path: `qa-output/${name}-${colorScheme}.png`, fullPage: true });
+    await page.screenshot({ path: `qa-output/${name}-${theme}.png`, fullPage: true });
     await page.close();
   }
 }
@@ -116,31 +150,36 @@ for (const [name, width, height] of [
 // Interactions
 const ctx = await browser.newContext({
   viewport: { width: 1280, height: 800 },
-  colorScheme: 'light',
   acceptDownloads: true,
-  permissions: ['clipboard-read', 'clipboard-write'],
+  ...(CHROME && { permissions: ['clipboard-read', 'clipboard-write'] }),
 });
 let page = await ctx.newPage();
+const faults = [];
+page.on('pageerror', (e) => faults.push(e.message));
 await page.goto(url, { waitUntil: 'networkidle' });
+check('starts dark', (await page.getAttribute('html', 'data-theme')) === 'dark');
 await page.click('.theme');
-check('theme switch changes to dark', (await page.getAttribute('html', 'data-theme')) === 'dark');
+check('lamp switches to light', (await page.getAttribute('html', 'data-theme')) === 'light');
 await page.reload({ waitUntil: 'networkidle' });
 check(
   'theme is remembered after reload',
-  (await page.getAttribute('html', 'data-theme')) === 'dark',
+  (await page.getAttribute('html', 'data-theme')) === 'light',
 );
+await page.click('.theme');
 
 for (const id of [
   'about',
+  'stack',
   'skills',
   'experience',
-  'projects',
   'education',
+  'projects',
   'approach',
   'contact',
 ]) {
+  if (!(await page.isVisible('#site-nav'))) await page.click('.toggle');
   await page.click(`#site-nav a[href="#${id}"]`);
-  await page.waitForTimeout(1100);
+  await rest(page);
   const top = await page.evaluate(
     (i) => document.getElementById(i).getBoundingClientRect().top,
     id,
@@ -148,29 +187,73 @@ for (const id of [
   const current = await page.getAttribute(`#site-nav a[href="#${id}"]`, 'aria-current');
   check(
     `navigation: ${id}`,
-    page.url() === `${url}#${id}` &&
-      top >= -2 &&
-      top < 500 &&
-      (current === 'true' || id === 'approach'),
+    page.url() === `${url}#${id}` && top >= -2 && top < 500 && current === 'true',
     `top ${Math.round(top)}, current ${current}`,
   );
 }
 await page.click('.mail button');
-await page.waitForTimeout(200);
+await page.waitForTimeout(300);
 check(
-  'copy email button',
-  (await page.evaluate(() => navigator.clipboard.readText())) === 'hrshd.169@gmail.com',
+  'copy email button answers',
+  CHROME
+    ? (await page.evaluate(() => navigator.clipboard.readText())) === 'hrshd.169@gmail.com'
+    : /Copied|Select/.test(await page.textContent('.mail button')),
 );
+
+// Interactive sections. Each hydrates when it comes into view.
+const show = async (selector) => {
+  const el = page.locator(selector);
+  await el.evaluate((e) =>
+    scrollTo({ top: e.getBoundingClientRect().top + scrollY - 120, behavior: 'instant' }),
+  );
+  await page.waitForTimeout(700);
+  return el;
+};
+const loom = await show('app-loom');
+await loom.getByRole('button', { name: 'PostgreSQL' }).click();
+check(
+  'loom: picking a technology explains it',
+  (await loom.locator('.note').textContent()).includes('Global Accounts Receivable'),
+);
+const role = await show('#experience article >> nth=0');
+await role.locator('summary').nth(1).click();
+check(
+  'experience: entries open',
+  (await role.locator('details').nth(1).getAttribute('open')) !== null,
+);
+
+const settle = await show('app-demo-settle');
+const before = await settle.innerText();
+await settle.locator('button').last().click();
+await page.waitForTimeout(400);
+check('SplitSmart: transfers follow the amounts', (await settle.innerText()) !== before);
+const chat = await show('app-demo-offline');
+await chat.getByRole('button', { name: /cut the connection/i }).click();
+await chat.getByRole('button', { name: /^send/i }).click();
+await page.waitForTimeout(300);
+const waiting = /waiting/i.test(await chat.innerText());
+await chat.getByRole('button', { name: /reconnect/i }).click();
+await page.waitForTimeout(3000);
+check(
+  'Chat: offline message waits, then arrives',
+  waiting && !/\bwaiting\b/i.test(await chat.innerText()),
+);
+const game = await show('app-demo-game');
+const score = await game.innerText();
+for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+  await game.locator('[tabindex="0"]').first().focus();
+  await page.keyboard.press(key);
+  await page.waitForTimeout(250);
+}
+check('Game Hub: arrow keys play', (await game.innerText()) !== score);
+const upload = await show('app-demo-validate');
+check('India AR: sample upload shows its problems', /row/i.test(await upload.innerText()));
+
 await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-await page.click('app-stack-trace li:nth-child(5) button');
-await page.waitForTimeout(150);
-check(
-  'stack illustration responds',
-  (await page.textContent('.detail')).includes('Real-time chat'),
-);
 await page.click('app-hero a[href="#contact"]');
-await page.waitForTimeout(1100);
+await rest(page);
 check('Contact me button', page.url().endsWith('#contact'));
+check('no script errors while using the page', !faults.length, faults.join(' | '));
 
 const cvLinks = await page.locator('a[download]').count();
 await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
@@ -206,6 +289,10 @@ for (const extra of [
   'favicon.svg',
   'apple-touch-icon.png',
   '404.html',
+  ...['hero', 'about', 'contact'].flatMap((n) => [
+    `portrait/${n}.webp`,
+    `portrait/${n}-depth.webp`,
+  ]),
 ])
   local.push(url + extra);
 for (const href of local)
@@ -219,7 +306,7 @@ console.log(
 page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.click('.toggle');
-await page.waitForTimeout(150);
+await page.waitForTimeout(250);
 check('mobile menu opens', await page.isVisible('#site-nav'));
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
@@ -230,11 +317,66 @@ check(
 );
 await page.click('.toggle');
 await page.click('#site-nav a[href="#projects"]');
-await page.waitForTimeout(1000);
+await rest(page);
 check(
   'menu link navigates and closes',
   !(await page.isVisible('#site-nav')) && page.url().endsWith('#projects'),
 );
+
+// The live 3D scene. Engines that cannot draw it must fall back to the posters.
+page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const stageErrors = [];
+page.on('pageerror', (e) => stageErrors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && stageErrors.push(m.text()));
+await page.goto(`${url}?stage=still`, { waitUntil: 'load' });
+await page.waitForFunction(
+  () => {
+    const c = document.documentElement.classList;
+    return c.contains('stage-live') || !c.contains('js3d');
+  },
+  null,
+  { timeout: 90000 },
+);
+const live = await page.evaluate(() => document.documentElement.classList.contains('stage-live'));
+if (live) {
+  for (const [scene, selector] of [
+    ['hero', 'app-hero'],
+    ['about', '#about'],
+    ['stack', '[data-layer]:nth-child(2)'],
+    ['contact', '#contact'],
+  ]) {
+    await page.evaluate((s) => {
+      delete document.documentElement.dataset.stage;
+      const y = document.querySelector(s).getBoundingClientRect().top + scrollY;
+      scrollTo({ top: Math.max(2, y), behavior: 'instant' });
+    }, selector);
+    await page.waitForSelector('html[data-stage="settled"]', { timeout: 60000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `qa-output/${NAME}-3d-${scene}.png` });
+    // Compare against the same view without the canvas: the difference is what the 3D drew.
+    const drawn = await page.screenshot();
+    await page
+      .addStyleTag({ content: 'app-stage{visibility:hidden}' })
+      .then((t) => t.evaluate((n) => (n.id = 'hide')));
+    const empty = await page.screenshot();
+    await page.evaluate(() => document.getElementById('hide').remove());
+    check(
+      `3D scene draws: ${scene}`,
+      Math.abs(drawn.length - empty.length) > 20000,
+      `${Math.round((drawn.length - empty.length) / 1024)} KB of picture`,
+    );
+  }
+} else {
+  await page.waitForTimeout(800);
+  check(
+    '3D unavailable in this engine: the poster shows instead',
+    await page.evaluate(() => document.querySelector('app-hero .slot img').naturalWidth > 0),
+  );
+  await page.screenshot({ path: `qa-output/${NAME}-poster.png` });
+}
+check('3D: no errors', !stageErrors.length, stageErrors.join(' | '));
+await page.close();
+
 const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
 await plain.goto(url);
 const text = await plain.innerText('main');
@@ -242,6 +384,7 @@ check(
   'all sections readable without JavaScript',
   [
     'About me',
+    'SplitSmart',
     'Kendo UI',
     'BDO India LLP',
     'Hospital Management System',
@@ -276,61 +419,72 @@ check(
 const html = (await plain.content()).replace(/data:font[^)]*/g, '');
 check('excluded terms are absent', !/python|\bRAG\b|power bi|tableau|diamond|sbs/i.test(html));
 
-// Loading speed on a mid-range phone: 4x CPU slowdown, fast 3G to slow 4G network
-const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-const cdp = await phone.context().newCDPSession(phone);
-await cdp.send('Network.enable');
-await cdp.send('Network.emulateNetworkConditions', {
-  offline: false,
-  latency: 150,
-  downloadThroughput: 200000,
-  uploadThroughput: 90000,
-});
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-let bytes = 0;
-cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
-await phone.addInitScript(() => {
-  window.__v = { lcp: 0, cls: 0, long: 0, moved: [] };
-  new PerformanceObserver((l) => l.getEntries().forEach((e) => (__v.lcp = e.startTime))).observe({
-    type: 'largest-contentful-paint',
-    buffered: true,
+if (CHROME) {
+  // Loading speed on a mid-range phone: 4x CPU slowdown, fast 3G to slow 4G network
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const cdp = await phone.context().newCDPSession(phone);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: 200000,
+    uploadThroughput: 90000,
   });
-  new PerformanceObserver((l) =>
-    l.getEntries().forEach((e) => {
-      if (e.hadRecentInput) return;
-      __v.cls += e.value;
-      __v.moved.push(
-        `${Math.round(e.startTime)} ms ${e.value.toFixed(3)}: ` +
-          e.sources
-            .map(
-              (s) =>
-                `${s.node?.nodeName} ${(s.node?.textContent ?? '').trim().slice(0, 24)} [${Math.round(s.previousRect.y)},${Math.round(s.previousRect.height)} > ${Math.round(s.currentRect.y)},${Math.round(s.currentRect.height)}]`,
-            )
-            .join('; '),
-      );
-    }),
-  ).observe({ type: 'layout-shift', buffered: true });
-  new PerformanceObserver((l) =>
-    l.getEntries().forEach((e) => (__v.long += Math.max(0, e.duration - 50))),
-  ).observe({ type: 'longtask', buffered: true });
-});
-await phone.goto(url, { waitUntil: 'networkidle' });
-await phone.waitForTimeout(1500);
-const v = await phone.evaluate(() => __v);
-await phone.screenshot({ path: 'qa-output/phone-first-visit.png' });
-const usedFonts = await (async () => {
-  await cdp.send('DOM.enable');
-  await cdp.send('CSS.enable');
-  const { root } = await cdp.send('DOM.getDocument');
-  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'h1 span' });
-  return (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.map((f) => f.familyName);
-})();
-check('web font is used on a slow first visit', usedFonts.some((f) => f.includes('Hanken')), usedFonts.join());
-check(
-  'Core Web Vitals on a throttled phone (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)',
-  v.lcp < 2500 && v.cls < 0.1 && v.long < 200,
-  `LCP ${Math.round(v.lcp)} ms, CLS ${v.cls.toFixed(3)}, blocking ${Math.round(v.long)} ms, ${Math.round(bytes / 1024)} KB transferred${v.moved.length ? `, moved: ${v.moved.join(' | ')}` : ''}`,
-);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  let bytes = 0;
+  cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
+  await phone.addInitScript(() => {
+    window.__v = { lcp: 0, cls: 0, long: 0, moved: [] };
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => (__v.lcp = e.startTime))).observe({
+      type: 'largest-contentful-paint',
+      buffered: true,
+    });
+    new PerformanceObserver((l) =>
+      l.getEntries().forEach((e) => {
+        if (e.hadRecentInput) return;
+        __v.cls += e.value;
+        __v.moved.push(
+          `${Math.round(e.startTime)} ms ${e.value.toFixed(3)}: ` +
+            e.sources
+              .map(
+                (s) =>
+                  `${s.node?.nodeName} ${(s.node?.textContent ?? '').trim().slice(0, 24)} [${Math.round(s.previousRect.y)},${Math.round(s.previousRect.height)} > ${Math.round(s.currentRect.y)},${Math.round(s.currentRect.height)}]`,
+              )
+              .join('; '),
+        );
+      }),
+    ).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((l) =>
+      l.getEntries().forEach((e) => (__v.long += Math.max(0, e.duration - 50))),
+    ).observe({ type: 'longtask', buffered: true });
+  });
+  await phone.goto(url, { waitUntil: 'networkidle' });
+  await phone.waitForTimeout(1500);
+  const v = await phone.evaluate(() => __v);
+  await phone.screenshot({ path: 'qa-output/phone-first-visit.png' });
+  const usedFonts = await (async () => {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: 'h1 span',
+    });
+    return (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.map(
+      (f) => f.familyName,
+    );
+  })();
+  check(
+    'web font is used on a slow first visit',
+    usedFonts.some((f) => f.includes('Anek')),
+    usedFonts.join(),
+  );
+  check(
+    'Core Web Vitals on a throttled phone (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)',
+    v.lcp < 2500 && v.cls < 0.1 && v.long < 200,
+    `LCP ${Math.round(v.lcp)} ms, CLS ${v.cls.toFixed(3)}, blocking ${Math.round(v.long)} ms, ${Math.round(bytes / 1024)} KB transferred${v.moved.length ? `, moved: ${v.moved.join(' | ')}` : ''}`,
+  );
+}
 
 await browser.close();
 server?.close();

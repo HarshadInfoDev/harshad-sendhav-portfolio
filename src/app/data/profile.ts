@@ -1,5 +1,6 @@
 /**
- * All website content lives here. Every fact comes from the CV in public/cv. Keep this file and the CV in step.
+ * All website content lives here. Career facts come from the CV in public/cv, personal projects from
+ * their own repositories. Keep this file and the CV in step.
  */
 export const PROFILE = {
   name: 'Harshad Sendhav',
@@ -23,15 +24,16 @@ export const FACTS = [
 
 export const NAV = [
   { id: 'about', label: 'About' },
+  { id: 'stack', label: 'Stack' },
   { id: 'skills', label: 'Skills' },
   { id: 'experience', label: 'Experience' },
-  { id: 'projects', label: 'Projects' },
   { id: 'education', label: 'Education' },
+  { id: 'projects', label: 'Projects' },
   { id: 'approach', label: 'Approach' },
   { id: 'contact', label: 'Contact' },
 ];
 
-/** Hero illustration: one typical receivables flow, told in general terms. */
+/** One typical receivables flow, told in general terms. Each layer is one slab of the 3D stack. */
 export const TRACE = [
   {
     layer: 'Angular',
@@ -62,10 +64,19 @@ export const TRACE = [
 
 export const ABOUT = {
   lead: 'I work across the whole feature, from the first requirements call to UAT sign-off.',
-  paragraphs: [
-    'For the past few years I have built accounts receivable platforms at BDO India: invoice processing, document matching, payment allocation, ERP integrations and real-time communication. Before that I worked on a hospital management system built on .NET microservices.',
-    'I coordinate a team of 3–4 developers: assigning tasks, clearing blockers, reviewing code and getting pull requests ready to merge. I also work directly with domain stakeholders, QA and UAT teams.',
-    'Claude Code, OpenAI Codex and GitHub Copilot are part of my daily work. I use them for codebase analysis, implementation, tests and reviews, and I check every generated change before it is merged.',
+  beats: [
+    {
+      title: 'Enterprise products',
+      text: 'For the past few years I have built accounts receivable platforms at BDO India: invoice processing, document matching, payment allocation, ERP integrations and real-time communication. Before that I worked on a hospital management system built on .NET microservices.',
+    },
+    {
+      title: 'A team that keeps moving',
+      text: 'I coordinate a team of 3–4 developers: assigning tasks, clearing blockers, reviewing code and getting pull requests ready to merge. I also work directly with domain stakeholders, QA and UAT teams.',
+    },
+    {
+      title: 'AI agents, human review',
+      text: 'Claude Code, OpenAI Codex and GitHub Copilot are part of my daily work. I use them for codebase analysis, implementation, tests and reviews, and I check every generated change before it is merged.',
+    },
   ],
 };
 
@@ -236,20 +247,35 @@ export const EXPERIENCE: Role[] = [
   },
 ];
 
+/** Names of the interactive previews in src/app/demos. */
+export type DemoName =
+  | 'validate'
+  | 'allocate'
+  | 'visit'
+  | 'clauses'
+  | 'offline'
+  | 'settle'
+  | 'quarters'
+  | 'game'
+  | 'player';
+
 export interface Project {
   name: string;
+  demo: DemoName;
+  /** What the visitor can do with the preview. */
+  hint: string;
   kind: string;
   description: string;
   contribution: string;
   features: string[];
   stack: string[];
-  /** Main steps of the workflow, shown as a line above the project name. */
-  flow?: string[];
 }
 
 export const PROJECTS: Project[] = [
   {
     name: 'India Accounts Receivable',
+    demo: 'validate',
+    hint: 'Check a sample upload and fix the rejected cells.',
     kind: 'BDO India LLP',
     description:
       'A receivables solution that takes invoices from bulk upload through the sales register to customer follow-up and reporting.',
@@ -261,11 +287,12 @@ export const PROJECTS: Project[] = [
       'Email, chat and mailbox management',
       'Payment-reminder emails',
     ],
-    flow: ['Upload', 'Validate', 'Register', 'Follow up'],
     stack: ['Angular', '.NET', 'MySQL', 'SignalR', 'ERP APIs'],
   },
   {
     name: 'Global Accounts Receivable',
+    demo: 'allocate',
+    hint: 'Change the payment and watch it settle invoices in full or in part.',
     kind: 'BDO India LLP',
     description:
       'A separate platform for receivables across countries, covering five document types and the links between them.',
@@ -277,22 +304,24 @@ export const PROJECTS: Project[] = [
       'Rule-engine reminders',
       'Zoom, Google Meet and Gmail SSO',
     ],
-    flow: ['Capture', 'Match', 'Allocate', 'Remind'],
     stack: ['Angular', '.NET', 'PostgreSQL', 'REST APIs', 'ERP APIs'],
   },
   {
     name: 'Hospital Management System',
+    demo: 'visit',
+    hint: 'Move one patient visit through the four modules.',
     kind: 'JVS Technologies Pvt. Ltd.',
     description:
       'A hospital product that connects clinical, laboratory and accounting work through .NET microservices.',
     contribution:
       'Angular Material interfaces, REST APIs and backend functionality across several modules.',
     features: ['Doctor Workbench', 'Patient Management', 'Laboratory Integration', 'Accounting'],
-    flow: ['Patient', 'Doctor', 'Laboratory', 'Accounts'],
     stack: ['Angular', 'Angular Material', '.NET microservices', 'PostgreSQL', 'REST APIs'],
   },
   {
     name: 'Direct Tax Compliance',
+    demo: 'clauses',
+    hint: 'Pick any clause to open its screen.',
     kind: 'BDO India LLP',
     description: 'A direct tax application organised around more than 50 clauses.',
     contribution:
@@ -303,6 +332,169 @@ export const PROJECTS: Project[] = [
       'Kendo UI components',
     ],
     stack: ['Angular', 'Kendo UI'],
+  },
+];
+
+/** Built outside work. The repositories are private, so there are no code links and no code from them here. */
+export const PERSONAL: Project[] = [
+  {
+    name: 'Realtime Chat',
+    demo: 'offline',
+    hint: 'Cut the connection, send a few messages, then reconnect.',
+    kind: 'Personal project',
+    description:
+      'A messaging app for two people or a group, with voice and video calls, stories, polls and small games.',
+    contribution:
+      'The whole stack, from the socket server to the installable client. Messages written offline wait on the device and are sent exactly once.',
+    features: [
+      'Typing, delivered and seen states',
+      'Calls directly between devices with WebRTC',
+      'Hidden chats behind a PIN',
+      'Web Push notifications',
+    ],
+    stack: ['React', 'Node.js', 'Socket.IO', 'MongoDB', 'WebRTC'],
+  },
+  {
+    name: 'SplitSmart',
+    demo: 'settle',
+    hint: 'Change who paid what. The transfers update as you go.',
+    kind: 'Personal project',
+    description:
+      'Shared expenses for friends: record who paid, split it by amount, percentage or shares, and see the few transfers that settle everything.',
+    contribution:
+      'An Angular app with the money logic kept in pure, tested functions, so split amounts always add up to the last paisa.',
+    features: [
+      'Equal, custom, percentage and share splits',
+      'Largest debts matched first',
+      'Reports and export',
+      'Data stays in the browser',
+    ],
+    stack: ['Angular', 'TypeScript', 'Signals', 'Vitest'],
+  },
+  {
+    name: 'Log15',
+    demo: 'quarters',
+    hint: 'Log a quarter of an hour, or repeat the last one.',
+    kind: 'Personal project',
+    description:
+      'A work log that asks what you did every 15 minutes and turns the day into an Excel sheet.',
+    contribution:
+      'The Angular client, Firebase backend and a sync layer that keeps an entry on the device until the server confirms it.',
+    features: [
+      'Reminders during working hours',
+      'Same as last entry',
+      'Daily timeline',
+      'Excel export',
+    ],
+    stack: ['Angular', 'Angular Material', 'Firebase', 'Firestore'],
+  },
+  {
+    name: 'Game Hub',
+    demo: 'game',
+    hint: 'Play it with the arrow keys, a swipe or the buttons.',
+    kind: 'Personal project',
+    description:
+      'Fourteen small games in one Angular app, from Minesweeper and Ludo to Teen Patti against four computer players.',
+    contribution:
+      'Every game keeps its rules in its own service and loads only when it is opened. The 2048 here was written for this page.',
+    features: [
+      'Lazy-loaded games',
+      'Computer opponents',
+      'Best scores kept',
+      'Rules separate from screens',
+    ],
+    stack: ['Angular', 'TypeScript', 'RxJS'],
+  },
+  {
+    name: 'VibePlay',
+    demo: 'player',
+    hint: 'Choose a track. The preview is silent.',
+    kind: 'Personal project',
+    description:
+      'A music web app that finds songs, artists and playlists on YouTube and plays them in one persistent player.',
+    contribution:
+      'The React client: search, queue, shuffle and repeat, liked songs, playlists and an installable build.',
+    features: [
+      'One player across all pages',
+      'Playlists and liked songs',
+      'Infinite scroll',
+      'Installable',
+    ],
+    stack: ['React', 'Vite', 'Zustand', 'YouTube Data API'],
+  },
+];
+
+/**
+ * The loom: which technology went into which work. Only pairs the CV or the repositories confirm.
+ */
+export const WORKS = [
+  { id: 'india', label: 'India AR', full: 'India Accounts Receivable, BDO India' },
+  { id: 'global', label: 'Global AR', full: 'Global Accounts Receivable, BDO India' },
+  { id: 'tax', label: 'Direct Tax', full: 'Direct Tax Compliance, BDO India' },
+  { id: 'hms', label: 'Hospital', full: 'Hospital Management System, JVS Technologies' },
+  { id: 'chat', label: 'Chat', full: 'Realtime Chat, personal' },
+  { id: 'split', label: 'SplitSmart', full: 'SplitSmart, personal' },
+  { id: 'log', label: 'Log15', full: 'Log15, personal' },
+  { id: 'games', label: 'Game Hub', full: 'Game Hub, personal' },
+] as const;
+
+export type WorkId = (typeof WORKS)[number]['id'];
+
+export const LOOM: { tech: string; works: WorkId[]; note: string }[] = [
+  {
+    tech: 'Angular',
+    works: ['india', 'global', 'tax', 'hms', 'split', 'log', 'games'],
+    note: 'My main frontend framework since 2019: registers, upload flows, dashboards and clause-based tax forms.',
+  },
+  {
+    tech: 'TypeScript',
+    works: ['india', 'global', 'tax', 'hms', 'split', 'log', 'games'],
+    note: 'Every Angular application above is written in it.',
+  },
+  {
+    tech: 'C# and .NET',
+    works: ['india', 'global', 'hms'],
+    note: 'ASP.NET Core APIs and services. In Global AR they hold most of the business rules.',
+  },
+  {
+    tech: 'REST APIs',
+    works: ['india', 'global', 'hms', 'chat'],
+    note: 'Designed, built and connected: between screens and services, and between products and ERP systems.',
+  },
+  {
+    tech: 'Microservices',
+    works: ['hms'],
+    note: 'The hospital product ran on .NET microservices that I built and integrated APIs for.',
+  },
+  {
+    tech: 'MySQL',
+    works: ['india'],
+    note: 'Stored procedures validate and process invoice files with more than 150 fields.',
+  },
+  {
+    tech: 'PostgreSQL',
+    works: ['global', 'hms'],
+    note: 'The database behind a multi-country receivables platform and a hospital system.',
+  },
+  {
+    tech: 'Realtime',
+    works: ['india', 'chat'],
+    note: 'SignalR messaging in India AR, Socket.IO and WebRTC in my own chat app.',
+  },
+  {
+    tech: 'ERP integration',
+    works: ['india', 'global'],
+    note: 'APIs that keep invoices, credit notes and receipts in step with the customer’s ERP.',
+  },
+  {
+    tech: 'Git and code review',
+    works: ['india', 'global', 'chat', 'split', 'log', 'games'],
+    note: 'Pull requests on Bitbucket and GitHub, with reviews for a team of 3–4 developers.',
+  },
+  {
+    tech: 'AI-assisted development',
+    works: ['india', 'global', 'chat', 'split', 'log', 'games'],
+    note: 'Claude Code, OpenAI Codex and GitHub Copilot, often several agents at once. Tests and human review decide what ships.',
   },
 ];
 

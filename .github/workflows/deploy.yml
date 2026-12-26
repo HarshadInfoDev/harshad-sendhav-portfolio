@@ -2,7 +2,7 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'redesign/**']
   pull_request:
   workflow_dispatch:
 
@@ -29,15 +29,46 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation
       - name: Browser, accessibility, SEO and speed checks
         run: npm run qa
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-chrome
+          path: qa-output
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: dist/harshad-sendhav-portfolio/browser
           include-hidden-files: true
 
+  engines:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run qa
+        env:
+          QA_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: qa-output
+
+  # Only main goes live. Other branches are tested and nothing more.
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, engines]
     runs-on: ubuntu-latest
     permissions:
       pages: write

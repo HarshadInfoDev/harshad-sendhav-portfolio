@@ -1,104 +1,144 @@
+/*
+ * The visitor's first view. The name fills the width and the portrait stands in the space between
+ * its two words, in front of the letters. No z-index on the host: the 3D canvas sits between the
+ * headline (0) and the text (2).
+ */
 :host {
-  display: block;
-  padding-block: clamp(2rem, 5vw, 4.5rem) 0;
-  background: linear-gradient(180deg, var(--bg) 55%, var(--tint));
-}
-.grid {
+  position: relative;
   display: grid;
-  gap: 3rem clamp(2rem, 6vw, 5rem);
-  align-items: center;
-}
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--ink-2);
-}
-.status::before {
-  content: '';
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 50%;
-  background: var(--mark);
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: var(--gutter);
 }
 h1 {
-  margin-top: 0.875rem;
-  font-size: clamp(3rem, 7.2vw, 5rem);
-  line-height: 0.98;
+  --size: min(28.4vw, 9.5rem);
+  z-index: 0;
+  display: grid;
+  font-family: 'Anek Latin', 'Name Fallback', 'Arial Narrow', sans-serif;
+  margin-top: calc(var(--head) + 0.5rem);
+  font-stretch: 88%;
+  font-size: var(--size);
+  line-height: 0.78;
   letter-spacing: -0.045em;
-  font-weight: 750;
+  white-space: nowrap;
+}
+h1 span {
+  display: block;
+}
+.last {
+  text-align: right;
+}
+.slot {
+  width: min(100%, 27rem);
+  aspect-ratio: 4 / 4.45;
+  margin: -4.25rem auto 0;
+}
+.who,
+.act {
+  position: relative;
+  z-index: 2;
+}
+.who {
+  margin-top: 1.75rem;
 }
 .role {
-  margin-top: 1rem;
-  font-size: clamp(1.375rem, 2.6vw, 1.875rem);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--accent);
-}
-.stack {
-  margin-top: 0.375rem;
-  font-weight: 600;
+  font-size: clamp(1.75rem, 2.4vw, 2.5rem);
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: -0.03em;
   color: var(--ink);
+  margin-bottom: 0.875rem;
+  text-wrap: balance;
 }
-.intro {
-  margin-top: 1.25rem;
-  max-width: 34rem;
-  font-size: 1.125rem;
+.act {
+  margin-top: 1.5rem;
+  padding-bottom: 3rem;
+}
+.status {
+  font-weight: 650;
+  color: var(--ink);
 }
 .cta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 2rem;
+  gap: 1rem;
+  margin-top: 1.25rem;
 }
 .links {
-  display: inline-flex;
-  gap: 0.25rem;
-  margin-left: -0.5rem;
-}
-@media (min-width: 40rem) {
-  .links {
-    margin-left: 0.25rem;
-  }
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1rem;
 }
 .links a {
-  padding: 0.75rem 0.5rem;
+  padding-block: 0.625rem;
   font-weight: 600;
-}
-.facts {
-  display: grid;
-  gap: 1.25rem 2.5rem;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-  padding-block: 1.5rem;
-  border-top: 1px solid var(--line);
-}
-dt {
-  font-size: 0.9375rem;
-  color: var(--ink-2);
-}
-dd {
-  font-weight: 650;
-  font-size: 1.125rem;
   color: var(--ink);
 }
-@media (min-width: 40rem) {
-  .facts {
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
+
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  :host {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
   }
-}
-@media (min-width: 64rem) {
-  .grid {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  h1,
+  .slot {
+    grid-column: 1 / -1;
+  }
+  h1 {
+    --size: 26vw;
+  }
+  .slot {
+    width: 34rem;
+    margin-top: -6rem;
   }
 }
 
-/* Two lines at every size, so the name never re-wraps while fonts load. */
-h1 span {
-  display: block;
-  white-space: nowrap;
+@media (min-width: 64rem) {
+  :host {
+    height: 100svh;
+    min-height: 38rem;
+    grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  h1 {
+    --size: min(14.3vw, 40svh);
+    position: absolute;
+    inset: 17svh var(--gutter) auto;
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    font-stretch: 75%;
+    line-height: 0.8;
+    letter-spacing: -0.03em;
+  }
+  .slot {
+    position: absolute;
+    left: 50%;
+    bottom: -1svh;
+    width: auto;
+    /* Wide enough to fill the stage, narrow enough to stay clear of the text on both sides. */
+    height: min(97svh, 56vw);
+    aspect-ratio: 4 / 5;
+    margin: 0;
+    /* The face, not the photo, stands in the middle. */
+    translate: -42.5% 0;
+  }
+  .who,
+  .act {
+    grid-row: 2;
+    margin: 0;
+    padding-bottom: clamp(2rem, 5.5svh, 4rem);
+  }
+  .who {
+    max-width: min(19.5rem, 21vw);
+  }
+  .act {
+    justify-self: end;
+    max-width: min(15rem, 17vw);
+    min-width: 11rem;
+  }
+}
+@media (min-width: 75rem) {
+  .slot {
+    height: min(97svh, 61vw);
+  }
 }

@@ -15,7 +15,11 @@ import { Icon } from '../ui/icon';
   selector: 'app-header',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'banner', '(document:keydown.escape)': 'close(true)' },
+  host: {
+    role: 'banner',
+    '(document:keydown.escape)': 'close(true)',
+    '[class.moved]': 'moved() || open()',
+  },
   template: `
     <div class="wrap bar">
       <a class="brand" href="#top" (click)="close()">{{ profile.name }}</a>
@@ -36,10 +40,12 @@ import { Icon } from '../ui/icon';
           type="button"
           class="icon-btn theme"
           (click)="theme.toggle()"
-          aria-label="Switch between light and dark theme"
+          aria-label="Switch the lights: dark or light theme"
         >
-          <app-icon class="when-light" name="moon" />
-          <app-icon class="when-dark" name="sun" />
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 1.500V5M3.500 13.500a8.500 8.500 0 0 1 17 0z" />
+            <path class="rays" d="M12 17.500v4.500M6 17.500l-2.500 3.500M18 17.500l2.500 3.500" />
+          </svg>
         </button>
         <a class="btn small" [href]="profile.cv" [attr.download]="profile.cvFileName">
           <app-icon name="download" /><span>Download CV</span>
@@ -56,6 +62,7 @@ import { Icon } from '../ui/icon';
         </button>
       </div>
     </div>
+    <span class="sewn" aria-hidden="true"></span>
   `,
   styleUrl: './header.scss',
 })
@@ -64,6 +71,7 @@ export class Header {
   protected readonly profile = PROFILE;
   protected readonly theme = inject(ThemeService);
   protected readonly open = signal(false);
+  protected readonly moved = signal(false);
   protected readonly active = signal('');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -83,7 +91,13 @@ export class Header {
         const el = document.getElementById(id);
         if (el) observer.observe(el);
       }
-      destroy.onDestroy(() => observer.disconnect());
+      const scrolled = () => this.moved.set(scrollY > 40);
+      scrolled();
+      addEventListener('scroll', scrolled, { passive: true });
+      destroy.onDestroy(() => {
+        observer.disconnect();
+        removeEventListener('scroll', scrolled);
+      });
     });
   }
 

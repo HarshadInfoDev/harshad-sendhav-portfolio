@@ -2,7 +2,10 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 
 type Theme = 'light' | 'dark';
 
-/** The first theme is applied by the inline script in index.html, before paint. */
+/**
+ * Dark is the stage with the house lights down, light turns them up. The 3D scene follows.
+ * The first theme is applied by the inline script in index.html, before paint.
+ */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly doc = inject(DOCUMENT);
@@ -13,7 +16,7 @@ export class ThemeService {
     root.dataset['theme'] = next;
     this.doc
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', next === 'dark' ? '#0c1a21' : '#f5f8f9');
+      ?.setAttribute('content', next === 'dark' ? '#b3231a' : '#e9ecef');
     try {
       localStorage.setItem('theme', next);
     } catch {
