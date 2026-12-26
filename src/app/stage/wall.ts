@@ -153,7 +153,7 @@ export class Wall {
     this.camera.position.z = VIEW / 2 / Math.tan((FOV * Math.PI) / 360);
     this.key.position.set(-80, 95, 120);
     this.key.castShadow = !init.lite;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(1024, 1024);
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.25;
     this.key.shadow.radius = 3;

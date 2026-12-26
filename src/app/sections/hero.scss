@@ -96,7 +96,6 @@ h1 span {
   :host {
     height: 100svh;
     min-height: 38rem;
-    max-height: 72rem;
     grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
     align-items: end;
   }
@@ -116,8 +115,8 @@ h1 span {
     left: 50%;
     bottom: -1svh;
     width: auto;
-    height: min(97svh, 76vw);
-    max-height: 74rem;
+    /* Wide enough to fill the stage, narrow enough to stay clear of the text on both sides. */
+    height: min(97svh, 56vw);
     aspect-ratio: 4 / 5;
     margin: 0;
     /* The face, not the photo, stands in the middle. */
@@ -130,10 +129,16 @@ h1 span {
     padding-bottom: clamp(2rem, 5.5svh, 4rem);
   }
   .who {
-    max-width: 19.5rem;
+    max-width: min(19.5rem, 21vw);
   }
   .act {
     justify-self: end;
-    max-width: 17.5rem;
+    max-width: min(15rem, 17vw);
+    min-width: 11rem;
+  }
+}
+@media (min-width: 75rem) {
+  .slot {
+    height: min(97svh, 61vw);
   }
 }
