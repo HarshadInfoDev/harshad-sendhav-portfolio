@@ -14,25 +14,22 @@ export function startLanding(): () => void {
     release();
     const target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target) return;
-    let frame = 0;
-    let last = NaN;
+    let last = scrollY;
+    let looks = 0;
+    // On a timer, not on animation frames: while the 3D starts, frames can stall for a second and a
+    // smooth scroll with them. A trip that is not under way by the next look is made in one step.
     const land = () => {
-      frame = 0;
-      // A smooth scroll that is still moving gets there by itself.
-      const moving = gliding && scrollY !== last;
+      const moving = gliding && Math.abs(scrollY - last) > 1;
       last = scrollY;
       if (moving) return;
       const gap = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
       if (Math.abs(target.getBoundingClientRect().top - gap) > 2)
         target.scrollIntoView({ behavior: 'instant' });
     };
-    const soon = () => (frame ||= requestAnimationFrame(land));
-    const sizes = new ResizeObserver(() => gliding || soon());
-    let looks = 0;
-    const timer = setInterval(() => (++looks > 16 ? free() : soon()), 250);
+    const sizes = new ResizeObserver(() => gliding || land());
+    const timer = setInterval(() => (++looks > 24 ? free() : land()), 180);
     const free = () => {
       sizes.disconnect();
-      cancelAnimationFrame(frame);
       clearInterval(timer);
       for (const sign of SIGNS) removeEventListener(sign, free);
     };

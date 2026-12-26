@@ -11,7 +11,8 @@ export function startScenes(): () => void {
   };
   const observer = new IntersectionObserver(
     (entries) => {
-      const entry = entries.find((e) => e.isIntersecting);
+      // A busy page delivers several moves at once. The last one is where the reader is.
+      const entry = entries.filter((e) => e.isIntersecting).pop();
       if (!entry) return;
       root.dataset['scene'] = (entry.target as HTMLElement).dataset['scene'] ?? 'cover';
       paint();

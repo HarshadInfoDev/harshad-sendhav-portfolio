@@ -330,6 +330,10 @@ const topOf = (id) =>
 await page.goto(`${url}?utm_source=qa#projects`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1500);
 check('a shared section link lands on its section', (await topOf('projects')) < 120);
+check(
+  'and wears the colours of its chapter',
+  (await page.evaluate(() => document.documentElement.dataset.scene)) === 'night',
+);
 await page.goto(`${url}?utm_source=other`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1500);
 await page.evaluate(() => (window.same = true));
@@ -348,6 +352,15 @@ await page.goto(url, { waitUntil: 'load' });
 await page.click('#site-nav a[href="#skills"]');
 await page.waitForTimeout(3000);
 check('a menu link clicked straight after loading arrives', (await topOf('skills')) < 120);
+// Frames that never come, as while a graphics card is busy: the menu must work all the same.
+await page.goto(url, { waitUntil: 'load' });
+await page.evaluate(() => {
+  document.documentElement.style.scrollBehavior = 'smooth';
+  window.requestAnimationFrame = () => 0;
+  document.querySelector('#site-nav a[href="#skills"]').click();
+});
+await page.waitForTimeout(3000);
+check('the menu does not depend on animation frames', (await topOf('skills')) < 120);
 
 // The live 3D scene. Engines that cannot draw it must fall back to the posters.
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
