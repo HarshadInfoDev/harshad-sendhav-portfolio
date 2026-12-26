@@ -5,23 +5,21 @@ import { chromium } from 'playwright';
 
 await sharp('public/favicon.svg', { density: 300 })
   .resize(180, 180)
-  .flatten({ background: '#083743' })
+  .flatten({ background: '#430b15' })
   .png()
   .toFile('public/apple-touch-icon.png');
 
-const font = (await readFile('public/fonts/hanken-grotesk.woff2')).toString('base64');
-const plate = (y, top, side) =>
-  `<g transform="translate(0 ${y})"><path fill="${side}" d="M0 90v22l170 86 170-86V90L170 176z"/><path fill="${top}" d="M170 4l170 86-170 86L0 90z"/></g>`;
+const font = (await readFile('public/fonts/anek-latin.woff2')).toString('base64');
+const figure = (await readFile('public/portrait/hero-poster.webp')).toString('base64');
 const html = `<style>
-@font-face{font-family:H;src:url(data:font/woff2;base64,${font});font-weight:100 900}
-*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;background:#083743;font-family:H;color:#d5e6eb;position:relative;overflow:hidden}
-.t{position:absolute;left:76px;top:0;height:630px;display:flex;flex-direction:column;justify-content:center;width:720px}
-h1{font-size:102px;line-height:.96;letter-spacing:-.045em;font-weight:750;color:#fff}
-.r{margin-top:30px;font-size:42px;font-weight:650;letter-spacing:-.02em;color:#f3b93f}
-.s{margin-top:12px;font-size:30px;font-weight:550}
-svg{position:absolute;right:64px;top:84px}
-</style><div class="t"><h1>Harshad<br>Sendhav</h1><p class="r">Full-Stack Software Engineer</p><p class="s">Angular, .NET, C#, REST APIs, SQL<br>6+ years of enterprise development</p></div>
-<svg width="340" height="470" viewBox="0 0 340 470">${plate(260, '#11505f', '#06303b')}${plate(174, '#2c7d90', '#0f4a58')}${plate(88, '#74cbdf', '#3a8da1')}${plate(2, '#f3b93f', '#b98214')}</svg>`;
+@font-face{font-family:A;src:url(data:font/woff2;base64,${font});font-weight:100 800;font-stretch:75% 125%}
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;background:radial-gradient(ellipse 60% 90% at 50% 50%,#7d1a2b,#430b15);font-family:A;color:#fbf5f2;position:relative;overflow:hidden}
+h1{position:absolute;inset:92px 48px auto;display:flex;justify-content:space-between;font-size:176px;line-height:.8;letter-spacing:-.03em;font-weight:800;font-stretch:75%}
+img{position:absolute;height:600px;bottom:-8px;left:50%;transform:translateX(-41.5%)}
+p{position:absolute;bottom:52px;font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.02em}
+</style><h1><span>Harshad</span><span>Sendhav</span></h1><img src="data:image/webp;base64,${figure}">
+<p style="left:52px">Full-Stack<br>Software Engineer</p><p style="right:52px;text-align:right">Angular, .NET, C#<br>6+ years</p>`;
 const browser = await chromium.launch({ channel: process.env.QA_CHANNEL ?? 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html);

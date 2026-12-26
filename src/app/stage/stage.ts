@@ -1,0 +1,210 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { Rect, SOFTWARE, StageFrame, StageMessage, StageReply } from './protocol';
+
+const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const OFF: Rect = [0, -9999, 1, 1];
+
+function hasGraphicsCard(doc: Document): boolean {
+  const gl = doc
+    .createElement('canvas')
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const card = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !SOFTWARE.test(card);
+}
+
+/**
+ * The 3D layer. It lies over the headline and under the text, so the portrait stands in front of
+ * the name while every word stays real HTML.
+ *
+ * The page decides where the 3D goes: elements marked data-slot="hero | about | stack | contact"
+ * are laid out by CSS, and the wall of blocks travels between them while the visitor scrolls. All
+ * drawing happens in a worker. Without WebGL, with reduced motion or on a slow device the same
+ * slots show poster images instead (see .slot in styles.scss).
+ */
+@Component({
+  selector: 'app-stage',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<canvas #canvas aria-hidden="true"></canvas>`,
+  styles: `
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100lvh;
+      pointer-events: none;
+    }
+  `,
+})
+export class Stage {
+  private readonly doc = inject(DOCUMENT);
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly destroyRef = inject(DestroyRef);
+  private worker?: Worker;
+
+  constructor() {
+    afterNextRender(() => {
+      const root = this.doc.documentElement;
+      if (!root.classList.contains('js3d')) return;
+      const small = innerWidth < 768;
+      const begin = () => this.start(small);
+      // On phones the text and the first tap come first.
+      if (small && 'requestIdleCallback' in window) requestIdleCallback(begin, { timeout: 1500 });
+      else setTimeout(begin, 60);
+    });
+  }
+
+  private start(lite: boolean): void {
+    const root = this.doc.documentElement;
+    const canvas = this.canvas().nativeElement;
+    const mode = new URLSearchParams(location.search).get('stage');
+    const stop = () => {
+      root.classList.remove('js3d', 'stage-live');
+      this.worker?.terminate();
+      this.worker = undefined;
+    };
+    // Ask before downloading the engine: without a graphics card the posters are the better page.
+    if (mode !== 'force' && mode !== 'still' && !hasGraphicsCard(this.doc)) return stop();
+    let offscreen: OffscreenCanvas;
+    try {
+      this.worker = new Worker(new URL('./stage.worker', import.meta.url), { type: 'module' });
+      offscreen = canvas.transferControlToOffscreen();
+    } catch {
+      return stop();
+    }
+    const send = (message: StageMessage, transfer: Transferable[] = []) =>
+      this.worker?.postMessage(message, transfer);
+    const dpr = () => Math.min(devicePixelRatio, lite ? 1.75 : 2);
+    this.worker.onerror = stop;
+    this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
+      if (data.type === 'ready') root.classList.add('stage-live');
+      if (data.type === 'fail') stop();
+      if (data.type === 'settled') root.dataset['stage'] = 'settled';
+    };
+    send(
+      {
+        type: 'init',
+        canvas: offscreen,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+        dpr: dpr(),
+        light: root.dataset['theme'] === 'light',
+        lite,
+        force: mode === 'force' || mode === 'still',
+        still: mode === 'still',
+        portraits: new URL('portrait/', this.doc.baseURI).href,
+      },
+      [offscreen],
+    );
+
+    let queued = false;
+    const update = () => {
+      queued = false;
+      delete root.dataset['stage'];
+      send(this.frame(canvas.clientHeight));
+    };
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(update);
+    };
+    const resize = new ResizeObserver(() => {
+      send({ type: 'size', width: canvas.clientWidth, height: canvas.clientHeight, dpr: dpr() });
+      queue();
+    });
+    resize.observe(canvas);
+    resize.observe(this.doc.body);
+    const theme = new MutationObserver(() =>
+      send({ type: 'theme', light: root.dataset['theme'] === 'light' }),
+    );
+    theme.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    const life = new AbortController();
+    const passive = { passive: true, signal: life.signal };
+    addEventListener('scroll', queue, passive);
+    addEventListener(
+      'pointermove',
+      (e) =>
+        e.pointerType === 'mouse' &&
+        send({ type: 'pointer', x: e.clientX, y: e.clientY, on: true }),
+      passive,
+    );
+    root.addEventListener(
+      'pointerleave',
+      () => send({ type: 'pointer', x: 0, y: 0, on: false }),
+      passive,
+    );
+    update();
+    this.destroyRef.onDestroy(() => {
+      life.abort();
+      resize.disconnect();
+      theme.disconnect();
+      stop();
+    });
+  }
+
+  private rect(slot: string): Rect {
+    const r = this.doc.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect();
+    return r ? [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height] : OFF;
+  }
+
+  /** Reads the page and decides which scene shows, where, and how far along it is. */
+  private frame(vh: number): StageFrame {
+    const [hero, about, stack, contact] = ['hero', 'about', 'stack', 'contact'].map((s) =>
+      this.rect(s),
+    );
+    // 0 when a slot is just below the viewport, 1 when it reaches the middle.
+    const arrive = ([, cy, , h]: Rect) => clamp((vh + h / 2 - cy) / (vh / 2 + h / 2));
+    const between = (a: Rect, b: Rect, w: number) =>
+      a.map((v, i) => v + (b[i] - v) * w) as unknown as Rect;
+    const seen = ([, cy, , h]: Rect) => cy + h * 0.62 > 0 && cy - h * 0.62 < vh;
+    const base = { type: 'frame', scene: 'story', step: 0, spin: 0, closing: 1 } as const;
+
+    if (contact[1] - contact[3] * 0.62 < vh) {
+      return {
+        ...base,
+        scene: 'closing',
+        t: 0,
+        rect: contact,
+        closing: clamp(arrive(contact) * 1.15),
+        visible: seen(contact),
+      };
+    }
+    const toStack = arrive(stack);
+    if (toStack > 0) {
+      const rect = between(about, stack, toStack);
+      return { ...base, t: 1 + toStack, rect, step: this.step(vh), spin: 1, visible: seen(rect) };
+    }
+    const toAbout = arrive(about);
+    const rect = between(hero, about, toAbout);
+    const beats = this.doc.getElementById('about')?.getBoundingClientRect();
+    const spin = beats ? clamp(-beats.top / Math.max(1, beats.height - vh)) : 0;
+    return { ...base, t: toAbout, rect, spin, visible: seen(rect) };
+  }
+
+  private step(vh: number): number {
+    const centres = [...this.doc.querySelectorAll('[data-layer]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    const line = innerWidth < 960 ? vh * 0.72 : vh / 2;
+    const next = centres.findIndex((c) => c > line);
+    if (next === 0) return 0;
+    if (next < 0) return centres.length - 1;
+    const part = (line - centres[next - 1]) / (centres[next] - centres[next - 1]);
+    // Hold on each layer, then move quickly to the next.
+    const held = clamp((part - 0.3) / 0.4);
+    return next - 1 + held * held * (3 - 2 * held);
+  }
+}
