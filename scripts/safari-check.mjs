@@ -8,56 +8,111 @@ const ios = process.argv[2] === 'ios';
 const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
 for (let i = 0; i < 60; i++) {
   await new Promise((r) => setTimeout(r, 1000));
-  if (await fetch('http://localhost:4444/status').then((r) => r.ok, () => false)) break;
+  if (
+    await fetch('http://localhost:4444/status').then(
+      (r) => r.ok,
+      () => false,
+    )
+  )
+    break;
 }
 const call = async (method, path, body) => {
-  const r = await fetch(`http://localhost:4444${path}`, { method, headers: { 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
+  const r = await fetch(`http://localhost:4444${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    ...(body && { body: JSON.stringify(body) }),
+  });
   const j = await r.json();
   if (j.value?.error) throw new Error(`${path}: ${j.value.error} ${j.value.message}`);
   return j.value;
 };
 const caps = ios
-  ? { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID }
+  ? {
+      browserName: 'safari',
+      platformName: 'iOS',
+      'safari:useSimulator': true,
+      'safari:deviceUDID': process.env.UDID,
+    }
   : { browserName: 'safari' };
-const { sessionId, capabilities } = await call('POST', '/session', { capabilities: { alwaysMatch: caps } });
+const { sessionId, capabilities } = await call('POST', '/session', {
+  capabilities: { alwaysMatch: caps },
+});
 console.log('SESSION', JSON.stringify(capabilities));
 const at = (p) => `/session/${sessionId}${p}`;
 const js = (script, ...args) => call('POST', at('/execute/sync'), { script, args });
 const later = (script, ...args) => call('POST', at('/execute/async'), { script, args });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let n = 0;
-const shot = async (name) => {
-  const png = await call('GET', at('/screenshot'));
-  const id = `${ios ? 'ios' : 'mac'}-${String(n++).padStart(2, '0')}-${name}`;
-  writeFileSync('/tmp/s.png', Buffer.from(png, 'base64'));
-  execSync(`sips -Z ${ios ? 844 : 900} -s format jpeg -s formatOptions 62 /tmp/s.png --out /tmp/s.jpg`, { stdio: 'ignore' });
+const emit = (file, id) => {
+  execSync(
+    `sips -Z ${ios ? 844 : 900} -s format jpeg -s formatOptions 60 ${file} --out /tmp/s.jpg`,
+    { stdio: 'ignore' },
+  );
   const data = readFileSync('/tmp/s.jpg').toString('base64');
   for (let i = 0; i < data.length; i += 3000) console.log(`IMG ${id} ${data.slice(i, i + 3000)}`);
 };
-const state = () => js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
+/** The screen as the operating system sees it. */
+const shot = async (name) => {
+  const id = `${ios ? 'ios' : 'mac'}-${String(n++).padStart(2, '0')}-${name}`;
+  try {
+    execSync(
+      ios
+        ? `xcrun simctl io ${process.env.UDID} screenshot /tmp/o.png`
+        : 'screencapture -x /tmp/o.png',
+      { stdio: 'ignore' },
+    );
+    emit('/tmp/o.png', id);
+  } catch (e) {
+    console.log('NOSHOT', id, String(e).slice(0, 200));
+  }
+};
+const driverShot = async (name) => {
+  writeFileSync('/tmp/s.png', Buffer.from(await call('GET', at('/screenshot')), 'base64'));
+  emit('/tmp/s.png', `${ios ? 'ios' : 'mac'}-driver-${name}`);
+};
+const state = () =>
+  js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
   return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,fallback:document.documentElement.dataset.fallback,ua:navigator.userAgent}`);
 try {
   await call('POST', at('/timeouts'), { script: 60000, pageLoad: 60000 });
   if (!ios) await call('POST', at('/window/rect'), { width: 1440, height: 900 });
+  // Control: does this machine's capture show plain text at all?
+  await call('POST', at('/url'), {
+    url: 'data:text/html,<body style="background:navy;color:white;font:60px sans-serif">Plain text<p style="will-change:transform">Own layer',
+  });
+  await wait(1500);
+  await driverShot('control');
+  await shot('control');
   await call('POST', at('/url'), { url: `${site.url}` });
   for (const t of [250, 500, 500, 500, 700]) {
     await wait(t);
     await shot('entrance');
   }
   await wait(2500);
-  console.log('PROBE', JSON.stringify(await later(`const done=arguments[arguments.length-1];const o={};
+  console.log(
+    'PROBE',
+    JSON.stringify(
+      await later(`const done=arguments[arguments.length-1];const o={};
     for(const f of [true,false]){const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:f});o['page caveat='+f]=!!g}
     const w=new Worker(URL.createObjectURL(new Blob(['const o={};for(const f of [undefined,true,false]){try{const c=new OffscreenCanvas(8,8);const g=c.getContext("webgl2",f===undefined?{}:{failIfMajorPerformanceCaveat:f});o["worker caveat="+f]=!!g}catch(e){o["worker caveat="+f]=String(e)}}try{const g=new OffscreenCanvas(8,8).getContext("webgl");o.webgl1=!!g}catch(e){o.webgl1=String(e)}o.raf=typeof requestAnimationFrame;postMessage(o)'])));
-    w.onmessage=e=>done({...o,...e.data});w.onerror=e=>done({...o,err:e.message});setTimeout(()=>done({...o,timeout:true}),8000)`)));
+    w.onmessage=e=>done({...o,...e.data});w.onerror=e=>done({...o,err:e.message});setTimeout(()=>done({...o,timeout:true}),8000)`),
+    ),
+  );
   console.log('STATE', JSON.stringify(await state()));
   await shot('hero');
+  await driverShot('hero');
   // Real scrolling, with the page's own frame rate and the errors it meets.
-  const ride = await later(`const done=arguments[arguments.length-1];const f=[];let last=performance.now(),y=0;
+  const ride =
+    await later(`const done=arguments[arguments.length-1];const f=[];let last=performance.now(),y=0;
     const end=document.querySelector('#skills').getBoundingClientRect().top+scrollY;
     const step=(now)=>{f.push(now-last);last=now;y+=innerHeight/45;scrollTo({top:y,behavior:'instant'});if(y<end)requestAnimationFrame(step);else{f.sort((a,b)=>a-b);done({frames:f.length,mean:f.reduce((a,b)=>a+b)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1)})}};requestAnimationFrame(step);`);
   console.log('SCROLL', JSON.stringify(ride));
   const go = async (sel, off, name) => {
-    await js(`const e=document.querySelector(arguments[0]);scrollTo({top:e.getBoundingClientRect().top+scrollY+arguments[1]*innerHeight,behavior:'instant'})`, sel, off);
+    await js(
+      `const e=document.querySelector(arguments[0]);scrollTo({top:e.getBoundingClientRect().top+scrollY+arguments[1]*innerHeight,behavior:'instant'})`,
+      sel,
+      off,
+    );
     await wait(1600);
     await shot(name);
   };
