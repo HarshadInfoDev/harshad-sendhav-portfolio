@@ -335,7 +335,7 @@ export const PROJECTS: Project[] = [
   },
 ];
 
-/** Built outside work. The repositories are private, so there are no code links. */
+/** Built outside work. The repositories are private, so there are no code links and no code from them here. */
 export const PERSONAL: Project[] = [
   {
     name: 'Realtime Chat',
@@ -345,7 +345,7 @@ export const PERSONAL: Project[] = [
     description:
       'A messaging app for two people or a group, with voice and video calls, stories, polls and small games.',
     contribution:
-      'I built all of it, from the socket server to the installable client. Messages written offline wait on the device and are sent exactly once.',
+      'The whole stack, from the socket server to the installable client. Messages written offline wait on the device and are sent exactly once.',
     features: [
       'Typing, delivered and seen states',
       'Calls directly between devices with WebRTC',
@@ -396,7 +396,7 @@ export const PERSONAL: Project[] = [
     description:
       'Fourteen small games in one Angular app, from Minesweeper and Ludo to Teen Patti against four computer players.',
     contribution:
-      'Every game keeps its rules in its own service and loads only when it is opened. The 2048 here uses the same rules.',
+      'Every game keeps its rules in its own service and loads only when it is opened. The 2048 here was written for this page.',
     features: [
       'Lazy-loaded games',
       'Computer opponents',
@@ -478,8 +478,8 @@ export const LOOM: { tech: string; works: WorkId[]; note: string }[] = [
   },
   {
     tech: 'Realtime',
-    works: ['india', 'global', 'chat'],
-    note: 'SignalR in the receivables products, Socket.IO and WebRTC in my own chat app.',
+    works: ['india', 'chat'],
+    note: 'SignalR messaging in India AR, Socket.IO and WebRTC in my own chat app.',
   },
   {
     tech: 'ERP integration',
@@ -493,7 +493,7 @@ export const LOOM: { tech: string; works: WorkId[]; note: string }[] = [
   },
   {
     tech: 'AI-assisted development',
-    works: ['india', 'global'],
+    works: ['india', 'global', 'chat', 'split', 'log', 'games'],
     note: 'Claude Code, OpenAI Codex and GitHub Copilot, often several agents at once. Tests and human review decide what ships.',
   },
 ];

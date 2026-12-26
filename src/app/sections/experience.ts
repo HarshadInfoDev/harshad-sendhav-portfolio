@@ -37,7 +37,7 @@ function months(date: string): number {
         </p>
         <div class="line">
           <section id="experience" aria-labelledby="exp-h">
-            <h2 id="exp-h">Experience</h2>
+            <h2 id="exp-h"><span class="ln">Experience</span></h2>
             @for (role of roles; track role.company) {
               <article [attr.data-from]="role.from" [attr.data-to]="role.to">
                 <p class="when">{{ role.start }} – {{ role.end }}</p>
@@ -66,7 +66,7 @@ function months(date: string): number {
             }
           </section>
           <section id="education" aria-labelledby="edu-h">
-            <h2 id="edu-h">Education</h2>
+            <h2 id="edu-h"><span class="ln">Education</span></h2>
             @for (e of education; track e.degree) {
               <article [attr.data-from]="e.from" [attr.data-to]="e.to">
                 <p class="when">{{ e.period }}</p>

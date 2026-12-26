@@ -6,6 +6,10 @@ const reply = (message: StageReply) => postMessage(message);
 let wall: Wall | undefined;
 let ready = false;
 let running = false;
+let entered = false;
+let drawn = false;
+let last = 0;
+let times: number[] = [];
 
 function fail(error: unknown): void {
   ready = false;
@@ -15,18 +19,28 @@ function fail(error: unknown): void {
 
 function tick(now: number): void {
   if (!ready || !wall) return;
+  if (last) times.push(now - last);
+  last = now;
   try {
     running = wall.draw(now);
   } catch (error) {
     return fail(error);
   }
-  if (running) requestAnimationFrame(tick);
-  else reply({ type: 'settled' });
+  if (!drawn) reply({ type: 'drawn' });
+  drawn = true;
+  if (running) return void requestAnimationFrame(tick);
+  const sum = times.reduce((a, b) => a + b, 0);
+  reply({
+    type: 'settled',
+    times: { frames: times.length, mean: sum / (times.length || 1), worst: Math.max(0, ...times) },
+  });
+  times = [];
+  last = 0;
 }
 
 /** Draws only while something changes. A still page costs nothing. */
 function wake(): void {
-  if (running || !ready) return;
+  if (running || !ready || !entered) return;
   running = true;
   requestAnimationFrame(tick);
 }
@@ -43,6 +57,13 @@ addEventListener('message', async ({ data }: MessageEvent<StageMessage>) => {
       } catch (error) {
         return fail(error);
       }
+      break;
+    case 'enter':
+      entered = true;
+      wall?.enter(data.entrance);
+      break;
+    case 'pulse':
+      wall?.pulse(data.x, data.y);
       break;
     case 'frame':
       wall?.frame(data);

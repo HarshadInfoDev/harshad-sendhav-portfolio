@@ -1,0 +1,28 @@
+# Temporary, for the design review: real Safari on a Mac and on a simulated iPhone.
+name: Safari review
+on:
+  push:
+    branches: ['redesign/**']
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - run: sudo safaridriver --enable
+      - name: Mac Safari
+        continue-on-error: true
+        run: node scripts/safari-check.mjs mac
+      - name: iPhone Safari
+        run: |
+          xcrun simctl list devices available | grep -i iphone
+          export UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0));const a=Object.entries(d.devices).filter(([k])=>/iOS/.test(k)).sort().reverse().flatMap(([k,v])=>v.map(x=>({...x,k})));const p=a.find(x=>/^iPhone \d+ Pro$/.test(x.name))??a.find(x=>/iPhone/.test(x.name));console.error(p.name,p.k);console.log(p.udid)")
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          node scripts/safari-check.mjs ios

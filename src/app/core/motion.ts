@@ -39,6 +39,20 @@ export function startMotion(): () => void {
       gsap.to('app-hero .first', { xPercent: -46, ease: 'power1.in', scrollTrigger: hero });
       gsap.to('app-hero .last', { xPercent: 46, ease: 'power1.in', scrollTrigger: hero });
 
+      // Headings open from narrow to wide: the typeface's own width axis, the site's measure of rank.
+      for (const heading of gsap.utils.toArray<HTMLElement>('h2')) {
+        gsap.fromTo(
+          heading.querySelectorAll('.ln'),
+          { fontStretch: '75%' },
+          {
+            fontStretch: '112%',
+            ease: 'power2.out',
+            stagger: 0.12,
+            scrollTrigger: { trigger: heading, start: 'top 96%', end: 'top 42%', scrub: 0.3 },
+          },
+        );
+      }
+
       // The previews lie back like a tray and come up to face the visitor.
       for (const demo of gsap.utils.toArray<HTMLElement>('[data-tilt] > *')) {
         gsap.fromTo(

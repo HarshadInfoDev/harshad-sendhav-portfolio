@@ -10,7 +10,10 @@ import { Icon } from '../ui/icon';
     <section id="contact" aria-labelledby="con-h">
       <div class="wrap grid">
         <div class="text">
-          <h2 id="con-h">Have an opportunity? Let’s connect.</h2>
+          <h2 id="con-h">
+            <span class="ln">Have an</span> <span class="ln">opportunity?</span>
+            <span class="ln">Let’s connect.</span>
+          </h2>
           <p class="lede">
             I’m looking for senior full-stack, Angular and .NET roles. Email is the quickest way to
             reach me, and my phone number is on the CV.

@@ -3,7 +3,7 @@
  * so each one can be tested on its own.
  */
 
-/* Money: ported from SplitSmart. */
+/* Money. Everything is counted in whole paise, so nothing is lost to rounding. */
 
 export interface Transfer {
   from: string;
@@ -11,63 +11,35 @@ export interface Transfer {
   amount: number;
 }
 
-const cents = (value: number) => Math.round((Number(value) || 0) * 100);
-const toMoney = (value: number) => Math.round(value * 100) / 100;
-
-/**
- * Shares `amount` out by weight so the parts always add up to it exactly.
- * Paise left over from rounding go to the largest remainders, in list order.
- */
-export function allocate(amount: number, weights: readonly number[]): number[] {
-  if (!weights.length) return [];
-  const total = cents(amount);
-  const safe = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
-  const sum = safe.reduce((a, b) => a + b, 0);
-  if (sum === 0)
-    return allocate(
-      amount,
-      safe.map(() => 1),
-    );
-  const raw = safe.map((w) => (total * w) / sum);
-  const parts = raw.map((r) => Math.floor(r + 1e-9));
-  let left = total - parts.reduce((a, b) => a + b, 0);
-  const order = raw
-    .map((r, i) => ({ i, rest: r - parts[i] }))
-    .filter(({ i }) => safe[i] > 0)
-    .sort((a, b) => b.rest - a.rest || a.i - b.i);
-  for (let k = 0; left > 0; k++, left--) parts[order[k % order.length].i]++;
-  return parts.map((p) => p / 100);
-}
-
 /** What each person is owed (positive) or owes (negative) after an equal split of everything paid. */
 export function balances(paid: Readonly<Record<string, number>>): Record<string, number> {
-  const names = Object.keys(paid);
-  const shares = allocate(
-    names.reduce((sum, name) => sum + paid[name], 0),
-    names.map(() => 1),
+  const people = Object.entries(paid).map(
+    ([name, rupees]) => [name, Math.round(rupees * 100)] as const,
   );
-  return Object.fromEntries(names.map((name, i) => [name, toMoney(paid[name] - shares[i])]));
+  const pot = people.reduce((sum, [, paise]) => sum + paise, 0);
+  // Person n pays the pot's running total up to n, minus what the people before have covered.
+  const upTo = (n: number) => Math.round((pot * n) / people.length);
+  return Object.fromEntries(
+    people.map(([name, paise], n) => [name, (paise - (upTo(n + 1) - upTo(n))) / 100]),
+  );
 }
 
-/** The few transfers that clear every balance: largest debt against largest credit, until none is left. */
+/** Lets whoever owes most pay whoever is owed most, again and again, until everyone is even. */
 export function settle(balance: Readonly<Record<string, number>>): Transfer[] {
-  const people = Object.entries(balance).map(([name, amount]) => ({ name, amount }));
-  const debtors = people.filter((p) => p.amount < -0.009).sort((a, b) => a.amount - b.amount);
-  const creditors = people.filter((p) => p.amount > 0.009).sort((a, b) => b.amount - a.amount);
+  const open = new Map(
+    Object.entries(balance).map(([name, rupees]) => [name, Math.round(rupees * 100)]),
+  );
   const transfers: Transfer[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < debtors.length && j < creditors.length) {
-    const debtor = debtors[i];
-    const creditor = creditors[j];
-    const amount = Math.min(-debtor.amount, creditor.amount);
-    transfers.push({ from: debtor.name, to: creditor.name, amount: toMoney(amount) });
-    debtor.amount += amount;
-    creditor.amount -= amount;
-    if (Math.abs(debtor.amount) < 0.009) i++;
-    if (creditor.amount < 0.009) j++;
+  for (;;) {
+    const ranked = [...open].sort((x, y) => x[1] - y[1]);
+    const [from, debt] = ranked[0] ?? ['', 0];
+    const [to, credit] = ranked.at(-1) ?? ['', 0];
+    const paise = Math.min(-debt, credit);
+    if (paise <= 0) return transfers;
+    open.set(from, debt + paise);
+    open.set(to, credit - paise);
+    transfers.push({ from, to, amount: paise / 100 });
   }
-  return transfers;
 }
 
 /* Messages: a retry may deliver the same one twice, so the receiver keeps the first copy only. */
@@ -86,7 +58,7 @@ export function duration(minutes: number): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
-/* 2048: ported from Game Hub. The board is 16 cells, row by row. */
+/* 2048, played with tiles that keep their identity so the page can slide them. */
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -100,38 +72,20 @@ export interface Tile {
   gone?: boolean;
 }
 
-/** `from` lists, for every tile left in the line, which of the original tiles (gaps skipped) made it. */
-export function mergeLine(line: readonly number[]): {
-  line: number[];
-  score: number;
-  from: number[][];
-} {
-  const compacted = line.filter((value) => value > 0);
-  const merged: number[] = [];
-  const from: number[][] = [];
-  let score = 0;
-  for (let i = 0; i < compacted.length; i++) {
-    if (compacted[i] === compacted[i + 1]) {
-      merged.push(compacted[i] * 2);
-      from.push([i, i + 1]);
-      score += compacted[i] * 2;
-      i++;
-    } else {
-      merged.push(compacted[i]);
-      from.push([i]);
-    }
+/** For each direction: how a cell maps to its line and its distance from the edge, and back. */
+const AXES: Record<
+  Direction,
+  {
+    line: (c: number) => number;
+    depth: (c: number) => number;
+    cell: (l: number, d: number) => number;
   }
-  while (merged.length < line.length) merged.push(0);
-  return { line: merged, score, from };
-}
-
-/** The cells of one line, starting at the edge the tiles move towards. */
-function lineCells(line: number, direction: Direction): number[] {
-  return Array.from({ length: SIZE }, (_, i) => {
-    const step = direction === 'left' || direction === 'up' ? i : SIZE - 1 - i;
-    return direction === 'left' || direction === 'right' ? line * SIZE + step : step * SIZE + line;
-  });
-}
+> = {
+  left: { line: (c) => c >> 2, depth: (c) => c & 3, cell: (l, d) => l * 4 + d },
+  right: { line: (c) => c >> 2, depth: (c) => 3 - (c & 3), cell: (l, d) => l * 4 + 3 - d },
+  up: { line: (c) => c & 3, depth: (c) => c >> 2, cell: (l, d) => d * 4 + l },
+  down: { line: (c) => c & 3, depth: (c) => 3 - (c >> 2), cell: (l, d) => (3 - d) * 4 + l },
+};
 
 export function toBoard(tiles: readonly Tile[]): number[] {
   const board = Array<number>(SIZE * SIZE).fill(0);
@@ -139,40 +93,53 @@ export function toBoard(tiles: readonly Tile[]): number[] {
   return board;
 }
 
+/** Tiles nearest the edge go first. Each lands on the last one of its line and may merge with it once. */
 export function moveTiles(
   tiles: readonly Tile[],
   direction: Direction,
 ): { tiles: Tile[]; score: number; moved: boolean } {
-  const live = tiles.filter((t) => !t.gone);
-  const next: Tile[] = [];
+  const axis = AXES[direction];
+  const landed: (Tile & { fresh: boolean })[][] = Array.from({ length: SIZE }, () => []);
+  const absorbed: Tile[] = [];
   let score = 0;
-  for (let l = 0; l < SIZE; l++) {
-    const cells = lineCells(l, direction);
-    const inLine = cells.flatMap((cell) => live.find((t) => t.cell === cell) ?? []);
-    const merged = mergeLine(cells.map((cell) => live.find((t) => t.cell === cell)?.value ?? 0));
-    score += merged.score;
-    merged.from.forEach(([first, second], i) => {
-      next.push({ id: inLine[first].id, value: merged.line[i], cell: cells[i] });
-      if (second !== undefined) next.push({ ...inLine[second], cell: cells[i], gone: true });
-    });
+  let moved = false;
+  const queue = tiles
+    .filter((t) => !t.gone)
+    .sort((a, b) => axis.depth(a.cell) - axis.depth(b.cell));
+  for (const tile of queue) {
+    const lane = landed[axis.line(tile.cell)];
+    const last = lane.at(-1);
+    if (last?.fresh && last.value === tile.value) {
+      last.value *= 2;
+      last.fresh = false;
+      score += last.value;
+      moved = true;
+      absorbed.push({ ...tile, cell: last.cell, gone: true });
+    } else {
+      const cell = axis.cell(axis.line(tile.cell), lane.length);
+      moved ||= cell !== tile.cell;
+      lane.push({ id: tile.id, value: tile.value, cell, fresh: true });
+    }
   }
-  const moved = next.some((t) => t.gone || live.find((o) => o.id === t.id)?.cell !== t.cell);
-  return { tiles: next, score, moved };
+  return {
+    tiles: [...landed.flat().map(({ id, value, cell }) => ({ id, value, cell })), ...absorbed],
+    score,
+    moved,
+  };
 }
 
 /** Adds a 2 (nine times in ten) or a 4 to a random empty cell. */
 export function spawnTile(tiles: readonly Tile[], id: number, random: () => number): Tile[] {
-  const empty = toBoard(tiles).flatMap((value, cell) => (value ? [] : [cell]));
-  if (!empty.length) return [...tiles];
-  const cell = empty[Math.floor(random() * empty.length)];
+  const board = toBoard(tiles);
+  const free = [...board.keys()].filter((cell) => !board[cell]);
+  if (!free.length) return [...tiles];
+  const cell = free[Math.floor(random() * free.length)];
   return [...tiles, { id, cell, value: random() < 0.9 ? 2 : 4 }];
 }
 
+/** A full board still has a move if any direction changes it. */
 export function hasMoves(board: readonly number[]): boolean {
-  return board.some(
-    (value, i) =>
-      value === 0 ||
-      (i % SIZE < SIZE - 1 && value === board[i + 1]) ||
-      (i + SIZE < board.length && value === board[i + SIZE]),
-  );
+  if (board.includes(0)) return true;
+  const tiles = board.map((value, cell) => ({ id: cell, value, cell }));
+  return moveTiles(tiles, 'left').moved || moveTiles(tiles, 'up').moved;
 }

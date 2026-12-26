@@ -7,7 +7,7 @@ import { APPROACH } from '../data/profile';
   template: `
     <section id="approach" class="section solid" aria-labelledby="app-h">
       <div class="wrap">
-        <h2 id="app-h">How I engineer</h2>
+        <h2 id="app-h"><span class="ln">How I engineer</span></h2>
         <dl>
           @for (a of approach; track a.title) {
             <div>

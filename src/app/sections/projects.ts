@@ -30,7 +30,7 @@ import { VisitDemo } from '../demos/visit';
   template: `
     <section id="projects" class="section solid" aria-labelledby="proj-h">
       <div class="wrap">
-        <h2 id="proj-h">Projects you can press</h2>
+        <h2 id="proj-h"><span class="ln">Projects you</span> <span class="ln">can press</span></h2>
 
         <div class="group">
           <h3>At work</h3>
@@ -43,7 +43,10 @@ import { VisitDemo } from '../demos/visit';
 
         <div class="group">
           <h3>On my own time</h3>
-          <p>Personal projects, designed and built from start to finish.</p>
+          <p>
+            Personal projects, built with AI coding agents and reviewed by me. Previews use made-up
+            data.
+          </p>
         </div>
         <ng-container *ngTemplateOutlet="list; context: { $implicit: personal }" />
       </div>

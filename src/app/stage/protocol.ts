@@ -17,7 +17,7 @@ export interface StageInit {
   lite: boolean;
   /** Draw even without a graphics card (tests and poster images). */
   force: boolean;
-  /** Skip the entrance. */
+  /** Jump to every state instead of easing (poster images). */
   still: boolean;
   /** Folder with <name>.webp and <name>-depth.webp for each portrait. */
   portraits: string;
@@ -42,8 +42,22 @@ export interface StageFrame {
 export type StageMessage =
   | StageInit
   | StageFrame
+  | { type: 'enter'; /** Play the entrance. */ entrance: boolean }
   | { type: 'pointer'; x: number; y: number; on: boolean }
+  /** A wave runs through the blocks from this point. */
+  | { type: 'pulse'; x: number; y: number }
   | { type: 'size'; width: number; height: number; dpr: number }
   | { type: 'theme'; light: boolean };
 
-export type StageReply = { type: 'ready' } | { type: 'settled' } | { type: 'fail'; reason: string };
+/** Frame times in milliseconds since the last reply, for ?stage=stats. */
+export interface FrameTimes {
+  frames: number;
+  mean: number;
+  worst: number;
+}
+
+export type StageReply =
+  | { type: 'ready' }
+  | { type: 'drawn' }
+  | { type: 'settled'; times: FrameTimes }
+  | { type: 'fail'; reason: string };

@@ -51,7 +51,7 @@ const MADDER = new Color('#8e1626');
 const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
-const settle = (t: number) => 1 - (1 - t) ** 4;
+const glide = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
 
 interface Loaded {
   bitmap: ImageBitmap;
@@ -92,6 +92,8 @@ export class Wall {
   private contact!: Float32Array;
   private stack!: ReturnType<typeof slabs>;
   private readonly delay: Float32Array;
+  /** Where each block floats before it finds its place: x, y, z from -0.5 to 0.5, and its turn. */
+  private readonly dust: Float32Array;
   private readonly thread: Mesh;
   private readonly invoice: Mesh;
 
@@ -118,6 +120,8 @@ export class Wall {
   private closing = 1;
   private spin = 0;
   private born = -1;
+  private entrance = true;
+  private readonly wave = { x: 0, y: 0, born: -1 };
   private readonly pointer = { x: 0, y: 0, on: 0, tx: 0, ty: 0, ton: 0 };
   private light: number;
   private lightTarget: number;
@@ -128,6 +132,7 @@ export class Wall {
   private readonly q = new Quaternion();
   private readonly e = new Euler();
   private readonly v = new Vector3();
+  private readonly w = new Vector3();
 
   constructor(private readonly init: StageInit) {
     // Some engines offer WebGL to the page but not to workers.
@@ -168,6 +173,8 @@ export class Wall {
       const row = 1 - ((i / this.grid.cols) | 0) / this.grid.rows;
       return clamp(row * 0.72 + rnd() * 0.28);
     });
+
+    this.dust = new Float32Array(this.count * 4).map(() => rnd() - 0.5);
 
     const paper = new MeshStandardMaterial({
       color: '#fbf5f2',
@@ -347,6 +354,12 @@ export class Wall {
     }
     this.target = target;
   }
+  enter(entrance: boolean): void {
+    this.entrance = entrance;
+  }
+  pulse(x: number, y: number): void {
+    Object.assign(this.wave, { x, y, born: 0 });
+  }
   point(x: number, y: number, on: boolean): void {
     this.pointer.tx = x;
     this.pointer.ty = y;
@@ -376,16 +389,20 @@ export class Wall {
     p.y = mix(p.y, p.ty, ease * 0.7);
     p.on = mix(p.on, p.ton, ease * 0.5);
     this.light = mix(this.light, this.lightTarget, this.still ? 1 : 1 - Math.exp(-dt * 5));
-    const intro = this.still ? 1 : clamp((now - this.born) / 2300);
+    const intro = this.still || !this.entrance ? 1 : clamp((now - this.born) / 3000);
+    if (this.wave.born === 0) this.wave.born = now;
+    const age = this.wave.born > 0 ? (now - this.wave.born) / 1500 : 1;
+    if (age >= 1) this.wave.born = -1;
 
     this.lights();
     this.pose(f.rect);
-    this.blocks(Math.min(intro, this.closing));
+    this.blocks(Math.min(intro, this.closing), age);
     this.renderer.render(this.scene, this.camera);
     this.measure(dt);
 
     return (
       intro < 1 ||
+      age < 1 ||
       Math.abs(this.t - f.t) > 0.0005 ||
       Math.abs(this.step - f.step) > 0.001 ||
       Math.abs(this.closing - f.closing) > 0.001 ||
@@ -426,10 +443,12 @@ export class Wall {
     const ny = ((this.pointer.y - cy) / this.height) * this.pointer.on;
     const turn = smooth(clamp(this.t)) * mix(0.17, -0.3, this.spin);
     // Away from the middle of the screen the portrait turns to keep facing the visitor.
+    // Without a pointer, scrolling tilts it a little, so the depth still shows.
+    const tilt = this.init.lite ? clamp(cy / this.height) - 0.5 : 0;
     const face = -Math.atan(this.group.position.x / this.camera.position.z) * 0.85;
     this.e.set(
-      mix(ny * 0.24, 0.56 + ny * 0.06, k),
-      mix(face + turn + nx * 0.6, 0.78 + nx * 0.16, k),
+      mix(ny * 0.24 - tilt * 0.5, 0.56 + ny * 0.06, k),
+      mix(face + turn + nx * 0.6 + tilt * 0.34, 0.78 + nx * 0.16, k),
       0,
     );
     this.group.quaternion.setFromEuler(this.e);
@@ -443,8 +462,8 @@ export class Wall {
     );
   }
 
-  private blocks(intro: number): void {
-    const { about, delay, stack, count } = this;
+  private blocks(intro: number, age: number): void {
+    const { about, delay, dust, stack, count } = this;
     const closing = this.target?.scene === 'closing';
     const first = closing ? this.contact : this.hero;
     const m = this.mesh.instanceMatrix.array as Float32Array;
@@ -454,15 +473,25 @@ export class Wall {
     const size = this.group.scale.x;
     const px = VIEW / this.height;
 
-    // The pointer in the wall's own coordinates: blocks under it press in and come apart.
-    this.v
-      .set(
-        (this.pointer.x - this.width / 2) * px - this.group.position.x,
-        (this.height / 2 - this.pointer.y) * px - this.group.position.y,
-        0,
-      )
-      .applyQuaternion(this.q.copy(this.group.quaternion).invert())
-      .divideScalar(size);
+    // Page positions in the wall's own coordinates: blocks under the pointer press in and come apart.
+    const local = (x: number, y: number, out: Vector3) =>
+      out
+        .set(
+          (x - this.width / 2) * px - this.group.position.x,
+          (this.height / 2 - y) * px - this.group.position.y,
+          0,
+        )
+        .applyQuaternion(this.q.copy(this.group.quaternion).invert())
+        .divideScalar(size);
+    local(this.pointer.x, this.pointer.y, this.v);
+    local(this.wave.x, this.wave.y, this.w);
+    const front = age * 120;
+    const swell = age < 1 ? 11 * (1 - age) ** 1.4 : 0;
+    // The dust fills the whole viewport, wherever the wall stands.
+    const wide = (VIEW * this.camera.aspect * 1.15) / size;
+    const high = (VIEW * 1.1) / size;
+    const homeX = this.group.position.x / size;
+    const homeY = this.group.position.y / size;
     const press = this.pointer.on * (1 - smooth(build)) * 12;
     const reach = 1 / (2 * 7 * 7);
 
@@ -494,6 +523,13 @@ export class Wall {
         sx *= 1 - near * 0.034;
         sy *= 1 - near * 0.034;
       }
+      if (swell > 0.05 && build < 0.5) {
+        const off = Math.hypot(x - this.w.x, y - this.w.y) - front;
+        const crest = swell * Math.exp((-off * off) / 130);
+        z += crest;
+        sx *= 1 - crest * 0.04;
+        sy *= 1 - crest * 0.04;
+      }
       let photo = 1;
       let glow = 0;
 
@@ -516,16 +552,21 @@ export class Wall {
         glow = near * b * (stack.height[i] > 0.02 ? 0.35 + 0.65 * stack.height[i] : 0);
       }
 
-      // Entrance: blocks come out of the dark, from the shoulders up.
-      if (intro < 1) {
-        const n = settle(clamp(intro * 1.75 - d * 0.75));
-        z = mix(z - 95 - d * 40, z, n);
-        x = mix(x * 1.5, x, n);
-        y = mix(y * 1.2 - 14, y, n);
-        const grow = clamp(n * 1.6);
-        sx *= grow;
-        sy *= grow;
-        sz *= mix(0.15, 1, n);
+      // Entrance: dust fills the screen, then every block spirals into its place.
+      if (intro < 1 && sx > 0) {
+        const j = i * 4;
+        const n = glide(clamp(intro * 1.7 - 0.12 - (d * 0.6 + (dust[j + 3] + 0.5) * 0.4) * 0.58));
+        const turn = (1 - n) * (1.1 + dust[j + 3]);
+        const fx0 = dust[j] * wide - homeX - x;
+        const fy0 = dust[j + 1] * high - homeY - y;
+        const far = 1 - n;
+        x += (fx0 * Math.cos(turn) - fy0 * Math.sin(turn)) * far;
+        y += (fx0 * Math.sin(turn) + fy0 * Math.cos(turn)) * far;
+        z = mix(dust[j + 2] * 110 - 10, z, n);
+        const speck = clamp(intro * 9) * mix(0.3 + (dust[j + 2] + 0.5) * 0.45, 1, n);
+        sx *= speck;
+        sy *= speck;
+        sz = mix(sx, sz, n * n);
       }
 
       const a = i * 16;

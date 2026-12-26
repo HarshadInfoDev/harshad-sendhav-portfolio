@@ -1,0 +1,80 @@
+/** Temporary: drives real Safari (Mac, and iPhone in Apple's simulator) and prints small screenshots to the log. */
+import { spawn, execSync } from 'node:child_process';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { serve } from './serve.mjs';
+
+const site = await serve(4310);
+const ios = process.argv[2] === 'ios';
+const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
+await new Promise((r) => setTimeout(r, 2500));
+const call = async (method, path, body) => {
+  const r = await fetch(`http://localhost:4444${path}`, { method, headers: { 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) });
+  const j = await r.json();
+  if (j.value?.error) throw new Error(`${path}: ${j.value.error} ${j.value.message}`);
+  return j.value;
+};
+const caps = ios
+  ? { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID }
+  : { browserName: 'safari' };
+const { sessionId, capabilities } = await call('POST', '/session', { capabilities: { alwaysMatch: caps } });
+console.log('SESSION', JSON.stringify(capabilities));
+const at = (p) => `/session/${sessionId}${p}`;
+const js = (script, ...args) => call('POST', at('/execute/sync'), { script, args });
+const later = (script, ...args) => call('POST', at('/execute/async'), { script, args });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let n = 0;
+const shot = async (name) => {
+  const png = await call('GET', at('/screenshot'));
+  const id = `${ios ? 'ios' : 'mac'}-${String(n++).padStart(2, '0')}-${name}`;
+  writeFileSync('/tmp/s.png', Buffer.from(png, 'base64'));
+  execSync(`sips -Z ${ios ? 844 : 900} -s format jpeg -s formatOptions 62 /tmp/s.png --out /tmp/s.jpg`, { stdio: 'ignore' });
+  const data = readFileSync('/tmp/s.jpg').toString('base64');
+  for (let i = 0; i < data.length; i += 3000) console.log(`IMG ${id} ${data.slice(i, i + 3000)}`);
+};
+const state = () => js(`const g=document.createElement('canvas').getContext('webgl2');const i=g&&g.getExtension('WEBGL_debug_renderer_info');
+  return {cls:document.documentElement.className,stage:document.documentElement.dataset.stage,theme:document.documentElement.dataset.theme,gpu:i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):String(g),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,overflow:document.documentElement.scrollWidth-innerWidth,ua:navigator.userAgent}`);
+try {
+  await call('POST', at('/timeouts'), { script: 60000, pageLoad: 60000 });
+  if (!ios) await call('POST', at('/window/rect'), { width: 1440, height: 900 });
+  await call('POST', at('/url'), { url: `${site.url}` });
+  for (const t of [250, 500, 500, 500, 700]) {
+    await wait(t);
+    await shot('entrance');
+  }
+  await wait(2500);
+  console.log('STATE', JSON.stringify(await state()));
+  await shot('hero');
+  // Real scrolling, with the page's own frame rate and the errors it meets.
+  const ride = await later(`const done=arguments[arguments.length-1];const f=[];let last=performance.now(),y=0;
+    const end=document.querySelector('#skills').getBoundingClientRect().top+scrollY;
+    const step=(now)=>{f.push(now-last);last=now;y+=innerHeight/45;scrollTo({top:y,behavior:'instant'});if(y<end)requestAnimationFrame(step);else{f.sort((a,b)=>a-b);done({frames:f.length,mean:f.reduce((a,b)=>a+b)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1)})}};requestAnimationFrame(step);`);
+  console.log('SCROLL', JSON.stringify(ride));
+  const go = async (sel, off, name) => {
+    await js(`const e=document.querySelector(arguments[0]);scrollTo({top:e.getBoundingClientRect().top+scrollY+arguments[1]*innerHeight,behavior:'instant'})`, sel, off);
+    await wait(1600);
+    await shot(name);
+  };
+  await go('#about', ios ? -0.45 : -0.5, 'hero-to-about');
+  await go('#about', 0, 'about');
+  await go('#stack', ios ? -0.5 : -0.4, 'about-to-stack');
+  await go('[data-layer]:nth-child(2)', ios ? -0.5 : 0, 'stack');
+  await go('app-loom', -0.12, 'skills');
+  await go('#experience', 0.1, 'experience');
+  await go('article:has(app-demo-allocate)', -0.08, 'project-ar');
+  await go('article:has(app-demo-clauses)', -0.08, 'project-tax');
+  await go('article:has(app-demo-game)', -0.08, 'project-game');
+  await go('#contact', ios ? 0.5 : 0, 'contact');
+  await js('scrollTo({top:0,behavior:"instant"})');
+  await wait(1500);
+  await js('document.querySelector(".theme").click()');
+  await wait(300);
+  await shot('lamp');
+  await wait(1700);
+  await shot('light');
+  console.log('STATE', JSON.stringify(await state()));
+} finally {
+  await call('DELETE', at('')).catch(() => {});
+  driver.kill();
+  site.close();
+}
+process.exit(0);

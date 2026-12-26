@@ -20,7 +20,7 @@ import { ABOUT, FACTS } from '../data/profile';
         </div>
         <div class="text">
           <div class="beat">
-            <h2 id="about-h">About me</h2>
+            <h2 id="about-h"><span class="ln">About me</span></h2>
             <p class="lead">{{ about.lead }}</p>
             <dl>
               @for (fact of facts; track fact.label) {

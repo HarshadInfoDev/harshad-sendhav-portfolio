@@ -8,7 +8,10 @@ import { TRACE } from '../data/profile';
   template: `
     <section id="stack" aria-labelledby="stack-h">
       <div class="wrap">
-        <h2 id="stack-h">Follow one invoice through the stack I build</h2>
+        <h2 id="stack-h">
+          <span class="ln">Follow one invoice</span>
+          <span class="ln">through the stack I build</span>
+        </h2>
         <div class="grid">
           <div class="figure">
             <div class="slot" data-slot="stack">

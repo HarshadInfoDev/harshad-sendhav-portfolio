@@ -71,8 +71,11 @@ export class Stage {
     const root = this.doc.documentElement;
     const canvas = this.canvas().nativeElement;
     const mode = new URLSearchParams(location.search).get('stage');
+    // On a slow connection the still portrait stands in until the live one is ready.
+    const late = setTimeout(() => root.classList.add('late3d'), 1800);
     const stop = () => {
-      root.classList.remove('js3d', 'stage-live');
+      clearTimeout(late);
+      root.classList.remove('js3d', 'stage-live', 'late3d');
       this.worker?.terminate();
       this.worker = undefined;
     };
@@ -90,9 +93,30 @@ export class Stage {
     const dpr = () => Math.min(devicePixelRatio, lite ? 1.75 : 2);
     this.worker.onerror = stop;
     this.worker.onmessage = ({ data }: MessageEvent<StageReply>) => {
-      if (data.type === 'ready') root.classList.add('stage-live');
-      if (data.type === 'fail') stop();
-      if (data.type === 'settled') root.dataset['stage'] = 'settled';
+      switch (data.type) {
+        case 'ready':
+          clearTimeout(late);
+          send({ type: 'enter', entrance: !root.classList.contains('late3d') });
+          break;
+        case 'drawn':
+          root.classList.add('stage-live');
+          if (root.classList.contains('late3d')) {
+            root.classList.remove('late3d');
+            send({ type: 'pulse', x: innerWidth / 2, y: innerHeight / 2 });
+          }
+          break;
+        case 'settled':
+          root.dataset['stage'] = 'settled';
+          if (mode === 'stats') {
+            const { frames, mean, worst } = data.times;
+            console.info(
+              `3D: ${frames} frames, mean ${mean.toFixed(1)} ms, worst ${worst.toFixed(1)} ms`,
+            );
+          }
+          break;
+        case 'fail':
+          stop();
+      }
     };
     send(
       {
@@ -127,18 +151,32 @@ export class Stage {
     });
     resize.observe(canvas);
     resize.observe(this.doc.body);
-    const theme = new MutationObserver(() =>
-      send({ type: 'theme', light: root.dataset['theme'] === 'light' }),
-    );
+    const theme = new MutationObserver(() => {
+      send({ type: 'theme', light: root.dataset['theme'] === 'light' });
+      // The light arrives from the lamp button.
+      const lamp = this.doc.querySelector('.theme')?.getBoundingClientRect();
+      if (lamp) send({ type: 'pulse', x: lamp.x + lamp.width / 2, y: lamp.y + lamp.height / 2 });
+      queue();
+    });
     theme.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     const life = new AbortController();
     const passive = { passive: true, signal: life.signal };
     addEventListener('scroll', queue, passive);
+    const point = (e: PointerEvent) =>
+      send({ type: 'pointer', x: e.clientX, y: e.clientY, on: true });
+    addEventListener('pointermove', (e) => e.pointerType === 'mouse' && point(e), passive);
+    // A tap or click on the stage itself sends a wave through the blocks. Scrolling does not.
+    let down: PointerEvent | undefined;
+    addEventListener('pointerdown', (e) => (down = e), passive);
     addEventListener(
-      'pointermove',
-      (e) =>
-        e.pointerType === 'mouse' &&
-        send({ type: 'pointer', x: e.clientX, y: e.clientY, on: true }),
+      'pointerup',
+      (e) => {
+        const still = down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 10;
+        const control = (e.target as Element | null)?.closest?.(
+          'a, button, input, summary, .solid',
+        );
+        if (still && !control) send({ type: 'pulse', x: e.clientX, y: e.clientY });
+      },
       passive,
     );
     root.addEventListener(
