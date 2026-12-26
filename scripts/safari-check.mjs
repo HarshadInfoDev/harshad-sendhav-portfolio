@@ -88,7 +88,8 @@ try {
   await state('first load');
   // A second load is warm, so the entrance can be filmed.
   await js('setTimeout(()=>location.reload(),50)');
-  await wait(900);
+  await wait(1500);
+  await js(`return new Promise(d=>{const t=setInterval(()=>{if(document.documentElement.classList.contains('stage-live')){clearInterval(t);d(1)}},30)})`, 120000);
   for (let i = 0; i < 4; i++) shot('entrance');
   await wait(5000);
   await state('hero');
@@ -115,8 +116,8 @@ try {
   await wait(2500);
   shot('light');
   await state('light');
-  open('?stage=off');
-  await wait(5000);
+  await js(`setTimeout(()=>{localStorage.setItem('theme','dark');location.href='${base}?stage=off'},50)`);
+  await wait(9000);
   await state('fallback');
   shot('fallback');
   await go('[data-layer]:nth-child(2)', -0.5, 'fallback-stack');

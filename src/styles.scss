@@ -431,6 +431,10 @@ body::before {
   .section {
     padding-block: 1rem !important;
   }
+  [data-layer] {
+    min-height: 0 !important;
+    padding-block: 0.5rem !important;
+  }
   details::details-content {
     content-visibility: visible !important;
     display: block !important;
