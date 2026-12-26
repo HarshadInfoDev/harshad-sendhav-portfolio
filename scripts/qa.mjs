@@ -339,6 +339,15 @@ check(
   'menu links work on a tagged link without reloading',
   (await page.evaluate(() => window.same === true)) && (await topOf('contact')) < 200,
 );
+await page.mouse.wheel(0, -2500);
+await page.waitForTimeout(500);
+await page.click('#site-nav a[href="#contact"]');
+await page.waitForTimeout(2500);
+check('the same menu link works again after scrolling away', (await topOf('contact')) < 200);
+await page.goto(url, { waitUntil: 'load' });
+await page.click('#site-nav a[href="#skills"]');
+await page.waitForTimeout(3000);
+check('a menu link clicked straight after loading arrives', (await topOf('skills')) < 120);
 
 // The live 3D scene. Engines that cannot draw it must fall back to the posters.
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

@@ -5,6 +5,7 @@ import {
   afterNextRender,
   inject,
 } from '@angular/core';
+import { startLanding } from './core/landing';
 import { startScenes } from './core/scenes';
 import { Header } from './layout/header';
 import { About } from './sections/about';
@@ -90,35 +91,12 @@ export class App {
   constructor() {
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
-      // <base href> drops the query from "#section" links, so on a tagged link (?utm_source=…) they
-      // would reload the page. Setting the hash keeps the browser's own scroll, focus and history.
-      const follow = (event: MouseEvent) => {
-        if (!location.search || event.defaultPrevented || event.button) return;
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        const hash = (event.target as Element).closest?.('a[href^="#"]')?.getAttribute('href');
-        if (!hash) return;
-        event.preventDefault();
-        location.hash = hash;
-      };
-      document.addEventListener('click', follow);
-      destroy.onDestroy(() => document.removeEventListener('click', follow));
-
+      destroy.onDestroy(startLanding());
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (calm) return;
       const leave = startScenes();
-      // Once the visitor scrolls, the page is theirs.
-      let moved = false;
-      const own = () => (moved = true);
-      for (const type of ['wheel', 'touchmove', 'keydown'])
-        addEventListener(type, own, { once: true, passive: true });
       let stop: (() => void) | undefined;
-      const load = () =>
-        import('./core/motion').then((m) => {
-          // Measuring the page interrupts a scroll in progress: finish the one a shared link began.
-          const target = moved ? null : document.getElementById(location.hash.slice(1));
-          stop = m.startMotion();
-          target?.scrollIntoView({ behavior: 'instant' });
-        });
+      const load = () => import('./core/motion').then((m) => (stop = m.startMotion()));
       if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
       else setTimeout(load, 600);
       destroy.onDestroy(() => {
